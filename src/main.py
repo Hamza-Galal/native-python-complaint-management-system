@@ -1,3 +1,4 @@
+
 from routing.router import Router
 from servers.http_server_manager import HTTPServerManager
 
@@ -5,6 +6,7 @@ from handlers.health_handler import HealthHandler
 from handlers.auth_handler import AuthHandler
 from handlers.customer_handler import CustomerHandler
 from handlers.category_handler import CategoryHandler
+from handlers.complaint_handler import ComplaintHandler
 
 from app_container import AppContainer
 
@@ -91,6 +93,18 @@ def main():
         "PATCH",
         "/api/categories/<categoryId>/status",
         category_handler.update_status
+    )
+
+    # Complaint endpoints (all protected)
+    complaint_handler = ComplaintHandler(
+        app_container.authentication_service,
+        app_container.complaint_service
+    )
+
+    router.register(
+        "POST",
+        "/api/complaints",
+        complaint_handler.create
     )
 
     server_manager = HTTPServerManager(
