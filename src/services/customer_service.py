@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from events.audit_event import AuditEvent
 from models.customer import Customer
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from exceptions.forbidden_exception import ForbiddenException
 from exceptions.customer_not_found_exception import CustomerNotFoundException
 from exceptions.customer_access_denied_exception import CustomerAccessDeniedException

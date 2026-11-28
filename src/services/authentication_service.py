@@ -8,11 +8,11 @@ import uuid
 from datetime import datetime, timezone, timedelta
 
 from models.user import User
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from models.auth_token import AuthToken
 from models.authenticated_user import AuthenticatedUser
 
-from dtos.login_response import LoginResponse
+from dtos.Response.login_response import LoginResponse
 
 from repositories.user_repository import UserRepository
 from repositories.token_repository import TokenRepository

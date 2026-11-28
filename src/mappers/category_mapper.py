@@ -1,6 +1,6 @@
-from dtos.category_response import CategoryResponse
-from dtos.create_category_request import CreateCategoryRequest
-from dtos.update_category_request import UpdateCategoryRequest
+from dtos.Response.category_response import CategoryResponse
+from dtos.Request.create_category_request import CreateCategoryRequest
+from dtos.Request.update_category_request import UpdateCategoryRequest
 
 
 class CategoryMapper:

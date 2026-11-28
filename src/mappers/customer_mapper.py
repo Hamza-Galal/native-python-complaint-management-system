@@ -1,5 +1,5 @@
-from dtos.customer_response import CustomerResponse
-from dtos.update_customer_request import UpdateCustomerRequest
+from dtos.Response.customer_response import CustomerResponse
+from dtos.Response.update_customer_request import UpdateCustomerRequest
 
 
 class CustomerMapper:

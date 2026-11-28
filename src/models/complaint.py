@@ -2,8 +2,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
 
-from models.complaint_status import ComplaintStatus
-from models.complaint_priority import ComplaintPriority
+from models.Enums.complaint_status import ComplaintStatus
+from models.Enums.complaint_priority import ComplaintPriority
 
 
 def _now():

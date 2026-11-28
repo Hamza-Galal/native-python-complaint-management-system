@@ -2,12 +2,12 @@
 import os
 import uuid
 
-from repositories.in_memory_user_repository import InMemoryUserRepository
-from repositories.in_memory_token_repository import InMemoryTokenRepository
-from repositories.in_memory_category_repository import InMemoryCategoryRepository
-from repositories.in_memory_customer_repository import InMemoryCustomerRepository
-from repositories.in_memory_audit_event_repository import InMemoryAuditEventRepository
-from repositories.in_memory_complaint_repository import InMemoryComplaintRepository
+from repositories.InMemoryRepository.in_memory_user_repository import InMemoryUserRepository
+from repositories.InMemoryRepository.in_memory_token_repository import InMemoryTokenRepository
+from repositories.InMemoryRepository.in_memory_category_repository import InMemoryCategoryRepository
+from repositories.InMemoryRepository.in_memory_customer_repository import InMemoryCustomerRepository
+from repositories.InMemoryRepository.in_memory_audit_event_repository import InMemoryAuditEventRepository
+from repositories.InMemoryRepository.in_memory_complaint_repository import InMemoryComplaintRepository
 
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
@@ -19,7 +19,7 @@ from events.event_publisher import EventPublisher
 
 from models.complaint_category import ComplaintCategory
 from models.user import User
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 
 
 class AppContainer:
@@ -52,7 +52,6 @@ class AppContainer:
             self.audit_event_repository
         )
 
-        # Registration hook provided by Assignment 3
         self.customer_profile_creator = (
             self.customer_service.create_profile_for_user
         )
@@ -66,7 +65,6 @@ class AppContainer:
 
         self.authorization_service = AuthorizationService()
 
-        # Category management (Assignment 4)
         self.category_repository = InMemoryCategoryRepository()
 
         self.category_service = CategoryService(
@@ -77,7 +75,7 @@ class AppContainer:
         self.seed_admin_user()
         self.seed_categories()
 
-        # Complaint Management (Assignment 5)
+       
         self.complaint_repository = InMemoryComplaintRepository()
 
         self.event_publisher = EventPublisher()

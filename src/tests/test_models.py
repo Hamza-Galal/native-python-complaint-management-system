@@ -1,6 +1,6 @@
 
 from models.user import User
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from models.authenticated_user import AuthenticatedUser
 
 user = User(

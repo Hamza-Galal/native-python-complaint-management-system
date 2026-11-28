@@ -1,7 +1,7 @@
 
 from types import SimpleNamespace
 
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from services.authorization_service import AuthorizationService
 from exceptions.forbidden_exception import ForbiddenException
 

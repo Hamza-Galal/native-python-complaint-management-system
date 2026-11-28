@@ -1,6 +1,6 @@
 
-from dtos.create_complaint_request import CreateComplaintRequest
-from dtos.complaint_response import ComplaintResponse
+from dtos.Request.create_complaint_request import CreateComplaintRequest
+from dtos.Response.complaint_response import ComplaintResponse
 
 
 class ComplaintMapper:

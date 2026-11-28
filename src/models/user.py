@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
 
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 
 
 @dataclass

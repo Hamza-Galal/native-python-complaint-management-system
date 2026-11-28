@@ -1,4 +1,4 @@
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from exceptions.forbidden_exception import ForbiddenException
 
 

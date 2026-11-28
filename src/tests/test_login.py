@@ -1,6 +1,6 @@
 from services.authentication_service import AuthenticationService
-from repositories.in_memory_user_repository import InMemoryUserRepository
-from repositories.in_memory_token_repository import InMemoryTokenRepository
+from repositories.InMemoryRepository.in_memory_user_repository import InMemoryUserRepository
+from repositories.InMemoryRepository.in_memory_token_repository import InMemoryTokenRepository
 from exceptions.invalid_credentials_exception import InvalidCredentialsException
 
 

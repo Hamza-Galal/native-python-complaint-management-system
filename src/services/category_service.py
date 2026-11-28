@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from events.audit_event import AuditEvent
 from models.complaint_category import ComplaintCategory
-from models.user_role import UserRole
+from models.Enums.user_role import UserRole
 from exceptions.forbidden_exception import ForbiddenException
 from exceptions.category_not_found_exception import CategoryNotFoundException
 from exceptions.duplicate_category_exception import DuplicateCategoryException
