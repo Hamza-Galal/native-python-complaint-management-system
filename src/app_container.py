@@ -1,21 +1,26 @@
+
 import os
 import uuid
 
 from repositories.in_memory_user_repository import InMemoryUserRepository
 from repositories.in_memory_token_repository import InMemoryTokenRepository
+from repositories.in_memory_category_repository import InMemoryCategoryRepository
+from repositories.in_memory_customer_repository import InMemoryCustomerRepository
+from repositories.in_memory_audit_event_repository import InMemoryAuditEventRepository
+from repositories.in_memory_complaint_repository import InMemoryComplaintRepository
 
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
 from services.customer_service import CustomerService
 from services.category_service import CategoryService
-from repositories.in_memory_category_repository import InMemoryCategoryRepository
-from models.complaint_category import ComplaintCategory
-from repositories.in_memory_customer_repository import InMemoryCustomerRepository
+from services.complaint_service import ComplaintService
 
+from events.event_publisher import EventPublisher
+
+from models.complaint_category import ComplaintCategory
 from models.user import User
 from models.user_role import UserRole
 
-from repositories.in_memory_audit_event_repository import InMemoryAuditEventRepository
 
 class AppContainer:
 
@@ -58,10 +63,12 @@ class AppContainer:
             self.customer_profile_creator,
             self.audit_event_repository
         )
+
         self.authorization_service = AuthorizationService()
 
         # Category management (Assignment 4)
         self.category_repository = InMemoryCategoryRepository()
+
         self.category_service = CategoryService(
             self.category_repository,
             self.audit_event_repository
@@ -70,13 +77,27 @@ class AppContainer:
         self.seed_admin_user()
         self.seed_categories()
 
+        # Complaint Management (Assignment 5)
+        self.complaint_repository = InMemoryComplaintRepository()
+
+        self.event_publisher = EventPublisher()
+
+        self.complaint_service = ComplaintService(
+            self.complaint_repository,
+            self.customer_repository,
+            self.category_service,
+            self.event_publisher
+        )
+
     def seed_categories(self):
         for name in self.DEFAULT_CATEGORIES:
             if self.category_repository.find_by_name(name) is None:
-                self.category_repository.save(ComplaintCategory(
-                    id=str(uuid.uuid4()),
-                    name=name
-                ))
+                self.category_repository.save(
+                    ComplaintCategory(
+                        id=str(uuid.uuid4()),
+                        name=name
+                    )
+                )
 
     def seed_admin_user(self):
 
