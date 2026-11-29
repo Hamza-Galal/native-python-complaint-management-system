@@ -110,7 +110,7 @@ def main():
     server_manager = HTTPServerManager(
         router,
         host="localhost",
-        port=8090
+        port=8880
     )
 
     try:

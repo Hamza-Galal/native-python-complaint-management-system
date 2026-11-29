@@ -9,8 +9,8 @@ from exceptions.forbidden_exception import ForbiddenException
 service = AuthorizationService()
 
 complaint = SimpleNamespace(
-    customerId="C1",
-    assignedAgentId="A1"
+    customer_id="C1",
+    assigned_agent_id="A1"
 )
 
 admin = SimpleNamespace(

@@ -3,7 +3,7 @@ from servers.request_handler import RequestHandler
 from exceptions.internal_server_exception import InternalServerException
 
 class HTTPServerManager:
-    def __init__(self,router,host="localhost",port = 8080):
+    def __init__(self,router,host="localhost",port = 8880):
         self.router = router
         self.host = host
         self.port = port
@@ -36,7 +36,7 @@ class HTTPServerManager:
             self.server.serve_forever()
         except OSError as exception:
             raise InternalServerException(
-                "Unable to start HTTP server"
+                f"Unable to start HTTP server: {exception}"
             ) from exception
         finally:
             self.is_running = False

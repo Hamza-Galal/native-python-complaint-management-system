@@ -2,6 +2,10 @@
 from utils.json_utils import JSONUtils
 from exceptions.invalid_registration_exception import InvalidRegistrationException
 from exceptions.invalid_token_exception import InvalidTokenException
+from exceptions.validation_exception import ValidationException
+from dtos.Request.register_request import RegisterRequest
+from dtos.Request.login_request import LoginRequest
+from mappers.user_mapper import UserMapper
 
 
 class AuthHandler:
@@ -14,7 +18,7 @@ class AuthHandler:
         data = JSONUtils.parse_request_body(request["body"])
 
         if not isinstance(data, dict):
-            raise InvalidRegistrationException(
+            raise ValidationException(
                 "Request body must be a JSON object"
             )
 
@@ -56,40 +60,49 @@ class AuthHandler:
     }
     def register(self, request):
         data = self.get_request_data(request)
-
-        name = data.get("name")
-        email = data.get("email")
+        regiser_request = RegisterRequest(
+        name = data.get("name"),
+        email = data.get("email"),
         password = data.get("password")
+        )
+        
 
-        if not all(isinstance(value, str) for value in (name, email, password)):
+        if not all(isinstance(value, str) for value in (
+            regiser_request.name,
+            regiser_request.email,
+            regiser_request.password
+        )
+        ):
             raise InvalidRegistrationException(
                 "Name, email and password must be strings"
             )
 
         user = self.authentication_service.register(
-            name,
-            email,
-            password
+           regiser_request.name,
+           regiser_request.email,
+           regiser_request.password
         )
 
-        response_data = self.serialize_user(user)
-
+        response_data = UserMapper.to_register_response(user).to_dict()
         return 201, response_data
+
     
     def login(self, request):
         data = self.get_request_data(request)
 
-        email = data.get("email")
+        login_request = LoginRequest(
+        email = data.get("email"),
         password = data.get("password")
+        )
 
-        if not isinstance(email, str) or not isinstance(password, str):
-            raise InvalidRegistrationException(
+        if not isinstance(login_request.email, str) or not isinstance(login_request.password, str):
+            raise ValidationException(
                 "Email and password must be strings"
             )
 
         login_response = self.authentication_service.login(
-            email,
-            password
+            login_request.email,
+            login_request.password
         )
 
         response_data = {

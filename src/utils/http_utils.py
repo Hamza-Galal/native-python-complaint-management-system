@@ -5,6 +5,7 @@ from exceptions.validation_exception import ValidationException
 
 
 class HTTPUtils:
+    MAX_BODY_SIZE = 1024 * 1024
 
     @staticmethod
     def read_request_body(handler):
@@ -19,8 +20,12 @@ class HTTPUtils:
         except ValueError:
             raise ValidationException("Invalid Content-Length header.")
 
-        if length < 0 :
+        if length < 0:
             raise ValidationException("Invalid Content-Length header.")
+        
+        if length > HTTPUtils.MAX_BODY_SIZE:
+            raise ValidationException("Request body is too large.")
+        
         return handler.rfile.read(length)
 
     @staticmethod

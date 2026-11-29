@@ -19,13 +19,13 @@ class AuthorizationService:
         if user.role == UserRole.CUSTOMER:
             return (
                 user.customer_id is not None
-                and user.customer_id == complaint.customerId
+                and user.customer_id == complaint.customer_id
             )
 
         if user.role == UserRole.AGENT:
             return (
                 user.agent_id is not None
-                and user.agent_id == complaint.assignedAgentId
+                and user.agent_id == complaint.assigned_agent_id
             )
 
         return False
@@ -38,7 +38,7 @@ class AuthorizationService:
         if user.role == UserRole.AGENT:
             return (
                 user.agent_id is not None
-                and user.agent_id == complaint.assignedAgentId
+                and user.agent_id == complaint.assigned_agent_id
             )
 
         return False

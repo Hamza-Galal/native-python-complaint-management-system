@@ -2,6 +2,8 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse , parse_qs
 from utils.http_utils import HTTPUtils
 from utils.json_utils import JSONUtils
+import traceback
+from exceptions.application_exception import ApplicationException
 from exceptions.global_exception_handler import GlobalExceptionHandler
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -49,6 +51,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     response_data
                 )
         except Exception as exception:
+            if not isinstance(exception,ApplicationException):
+                traceback.print_exc()
             status_code , error_data = (
                 GlobalExceptionHandler.handle_exception(
                     exception,

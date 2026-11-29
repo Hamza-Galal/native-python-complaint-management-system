@@ -26,7 +26,7 @@ from events.audit_event import AuditEvent
 class AuthenticationService:
 
     HASH_ALGORITHM = "sha256"
-    HASH_ITERATIONS = 100000
+    HASH_ITERATIONS = 600000
     SALT_LENGTH = 16
     TOKEN_EXPIRATION_HOURS = 24
 
@@ -140,6 +140,7 @@ class AuthenticationService:
         )
 
         return user
+    
 
     def login(self, email: str, password: str) -> LoginResponse:
 
@@ -156,8 +157,13 @@ class AuthenticationService:
                 user.salt
             )
         ):
+            self.publish_audit_event(
+                event_type="USER_LOGIN_FAILED",
+                user_id=user.id if user is not None else "unknown",
+                details={"email": email}
+            )
             raise InvalidCredentialsException()
-
+        
         token = secrets.token_urlsafe(32)
 
         created_at = datetime.now(timezone.utc)
@@ -197,6 +203,8 @@ class AuthenticationService:
             expires_at=expires_at,
             user=authenticated_user
         )
+
+    
     def validate_token(self, token: str) -> AuthenticatedUser:
 
         auth_token = self.token_repository.find_by_token(token)

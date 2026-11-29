@@ -43,10 +43,10 @@ class Router:
         if matched_route is None:
             if allowed_methods:
                 raise MethodNotAllowedException(
-                    f"Method{method} is not allowed for this endpoint."
+                    f"Method {method} is not allowed for this endpoint."
                 )
 
             raise ResourceNotFoundException(
-                f"Endpoint{path} not found."
+                f"Endpoint {path} not found."
             )
         return matched_route["handler"](request)
