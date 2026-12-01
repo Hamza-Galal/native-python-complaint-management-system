@@ -14,6 +14,7 @@ from services.authorization_service import AuthorizationService
 from services.customer_service import CustomerService
 from services.category_service import CategoryService
 from services.complaint_service import ComplaintService
+from services.complaint_query_service import ComplaintQueryService
 
 from events.event_publisher import EventPublisher
 
@@ -65,6 +66,7 @@ class AppContainer:
 
         self.authorization_service = AuthorizationService()
 
+
         self.category_repository = InMemoryCategoryRepository()
 
         self.category_service = CategoryService(
@@ -75,7 +77,7 @@ class AppContainer:
         self.seed_admin_user()
         self.seed_categories()
 
-       
+
         self.complaint_repository = InMemoryComplaintRepository()
 
         self.event_publisher = EventPublisher()
@@ -86,11 +88,17 @@ class AppContainer:
             self.category_service,
             self.event_publisher
         )
-
+        self.complaint_query_service = ComplaintQueryService(
+            self.complaint_repository,
+            self.customer_repository,
+            self.user_repository,
+            self.authorization_service
+        )
     def seed_categories(self):
         for name in self.DEFAULT_CATEGORIES:
             if self.category_repository.find_by_name(name) is None:
                 self.category_repository.save(
+
                     ComplaintCategory(
                         id=str(uuid.uuid4()),
                         name=name
