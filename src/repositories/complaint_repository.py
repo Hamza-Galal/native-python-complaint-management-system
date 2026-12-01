@@ -23,6 +23,26 @@ class ComplaintRepository(ABC):
         pass
 
     @abstractmethod
+    def find_by_status(self, status) -> list[Complaint]:
+        pass
+
+    @abstractmethod
+    def find_by_priority(self, priority) -> list[Complaint]:
+        pass
+
+    @abstractmethod
+    def find_by_category_id(self, category_id: str) -> list[Complaint]:
+        pass
+
+    @abstractmethod
+    def find_by_assigned_agent_id(self, agent_id: str) -> list[Complaint]:
+        pass
+
+    @abstractmethod
+    def find_by_criteria(self, criteria) -> list[Complaint]:
+        pass
+
+    @abstractmethod
     def update(self, complaint: Complaint) -> Complaint | None:
         pass
 
