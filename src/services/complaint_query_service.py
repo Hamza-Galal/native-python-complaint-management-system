@@ -5,6 +5,7 @@ from dtos.Request.complaint_search_criteria import ComplaintSearchCriteria
 from exceptions.complaint_not_found_exception import ComplaintNotFoundException
 from exceptions.complaint_access_denied_exception import ComplaintAccessDeniedException
 from exceptions.customer_not_found_exception import CustomerNotFoundException
+from exceptions.agent_not_found_exception import AgentNotFoundException
 from exceptions.invalid_search_parameter_exception import InvalidSearchParameterException
 from models.Enums.user_role import UserRole
 from models.Enums.complaint_priority import ComplaintPriority
@@ -32,12 +33,12 @@ class ComplaintQueryService:
         self,
         complaint_repository,
         customer_repository,
-        user_repository,
+        agent_repository,
         authorization_service
     ):
         self.complaint_repository = complaint_repository
         self.customer_repository = customer_repository
-        self.user_repository = user_repository
+        self.agent_repository = agent_repository
         self.authorization_service = authorization_service
 
     def _get_visible_complaints(self, actor):
@@ -90,15 +91,9 @@ class ComplaintQueryService:
                 "You do not have permission to access agent complaints."
             )
 
-        agent_exists = any(
-            user.is_active
-            and user.role == UserRole.AGENT
-            and user.agent_id == agent_id
-            for user in self.user_repository.find_all()
-        )
-
-        if not agent_exists:
-            raise ComplaintNotFoundException("Agent not found")
+        # A deactivated agent keeps its complaints, so only existence matters.
+        if self.agent_repository.find_by_id(agent_id) is None:
+            raise AgentNotFoundException()
 
         return self.complaint_repository.find_by_assigned_agent_id(
             agent_id
