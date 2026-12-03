@@ -7,6 +7,8 @@ from handlers.auth_handler import AuthHandler
 from handlers.customer_handler import CustomerHandler
 from handlers.category_handler import CategoryHandler
 from handlers.complaint_handler import ComplaintHandler
+from handlers.agent_handler import AgentHandler
+from handlers.assignment_handler import AssignmentHandler
 
 from app_container import AppContainer
 
@@ -157,6 +159,40 @@ def main():
         "GET",
         "/api/agents/<agentId>/complaints",
         complaint_handler.get_agent_complaints
+    )
+
+    # Agent endpoints
+    agent_handler = AgentHandler(
+        app_container.authentication_service,
+        app_container.agent_service
+    )
+
+    router.register("POST", "/api/agents", agent_handler.create)
+    router.register("GET", "/api/agents", agent_handler.get_all)
+    router.register("GET", "/api/agents/<agentId>", agent_handler.get_by_id)
+    router.register("PUT", "/api/agents/<agentId>", agent_handler.update)
+    router.register(
+        "PATCH", "/api/agents/<agentId>/status", agent_handler.update_status
+    )
+    router.register(
+        "GET", "/api/agents/<agentId>/workload", agent_handler.get_workload
+    )
+
+    # Assignment endpoints
+    assignment_handler = AssignmentHandler(
+        app_container.authentication_service,
+        app_container.assignment_service
+    )
+
+    router.register(
+        "PATCH",
+        "/api/complaints/<complaintId>/assign",
+        assignment_handler.assign
+    )
+    router.register(
+        "PATCH",
+        "/api/complaints/<complaintId>/unassign",
+        assignment_handler.unassign
     )
 
     server_manager = HTTPServerManager(

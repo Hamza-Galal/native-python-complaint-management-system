@@ -8,6 +8,8 @@ from repositories.InMemoryRepository.in_memory_category_repository import InMemo
 from repositories.InMemoryRepository.in_memory_customer_repository import InMemoryCustomerRepository
 from repositories.InMemoryRepository.in_memory_audit_event_repository import InMemoryAuditEventRepository
 from repositories.InMemoryRepository.in_memory_complaint_repository import InMemoryComplaintRepository
+from repositories.InMemoryRepository.in_memory_agent_repository import InMemoryAgentRepository
+from repositories.InMemoryRepository.in_memory_complaint_history_repository import InMemoryComplaintHistoryRepository
 
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
@@ -15,6 +17,8 @@ from services.customer_service import CustomerService
 from services.category_service import CategoryService
 from services.complaint_service import ComplaintService
 from services.complaint_query_service import ComplaintQueryService
+from services.agent_service import AgentService
+from services.assignment_service import AssignmentService
 
 from events.event_publisher import EventPublisher
 
@@ -79,6 +83,8 @@ class AppContainer:
 
 
         self.complaint_repository = InMemoryComplaintRepository()
+        self.agent_repository = InMemoryAgentRepository()
+        self.history_repository = InMemoryComplaintHistoryRepository()
 
         self.event_publisher = EventPublisher()
 
@@ -91,9 +97,27 @@ class AppContainer:
         self.complaint_query_service = ComplaintQueryService(
             self.complaint_repository,
             self.customer_repository,
-            self.user_repository,
+            self.agent_repository,
             self.authorization_service
         )
+
+        self.agent_service = AgentService(
+            self.agent_repository,
+            self.user_repository,
+            self.token_repository,
+            self.complaint_repository,
+            self.authentication_service,
+            self.audit_event_repository
+        )
+
+        self.assignment_service = AssignmentService(
+            self.complaint_repository,
+            self.agent_repository,
+            self.user_repository,
+            self.history_repository,
+            self.event_publisher
+        )
+
     def seed_categories(self):
         for name in self.DEFAULT_CATEGORIES:
             if self.category_repository.find_by_name(name) is None:

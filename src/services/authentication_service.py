@@ -85,7 +85,14 @@ class AuthenticationService:
 
         return hmac.compare_digest(new_hash, password_hash)
 
-    def register(self, name: str, email: str, password: str) -> User:
+    def create_user(
+        self,
+        name: str,
+        email: str,
+        password: str,
+        role: UserRole
+    ) -> User:
+        """Validate input, hash the password and save a new user."""
 
         name = name.strip()
         email = email.strip().lower()
@@ -114,10 +121,14 @@ class AuthenticationService:
             email=email,
             password_hash=password_hash,
             salt=salt,
-            role=UserRole.CUSTOMER
+            role=role
         )
 
-        self.user_repository.save(user)
+        return self.user_repository.save(user)
+
+    def register(self, name: str, email: str, password: str) -> User:
+
+        user = self.create_user(name, email, password, UserRole.CUSTOMER)
 
         try:
             if self.customer_profile_creator is not None:
