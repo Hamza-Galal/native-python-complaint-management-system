@@ -25,3 +25,8 @@ class TokenRepository(ABC):
     @abstractmethod
     def exists(self, token: str) -> bool:
         pass
+
+    @abstractmethod
+    def delete_expired(self, now) -> None:
+        pass
+  

@@ -7,7 +7,7 @@ class CustomerValidator:
 
     NAME_MAX = 100
     ADDRESS_MAX = 255
-    PHONE_PATTERN = re.compile(r"^\+?\d{10,15}$")
+    PHONE_PATTERN = re.compile(r"\+?[0-9]{10,15}")
 
     @classmethod
     def validate_update(cls, request):
@@ -37,8 +37,8 @@ class CustomerValidator:
         phone = phone.replace(" ", "")
         if phone == "":
             return None
-        if not cls.PHONE_PATTERN.match(phone):
-            raise InvalidCustomerDataException(
+        if not cls.PHONE_PATTERN.fullmatch(phone):
+                raise InvalidCustomerDataException(
                 "Phone must be an optional + followed by 10 to 15 digits"
             )
         return phone

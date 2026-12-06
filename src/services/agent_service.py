@@ -1,4 +1,5 @@
 import uuid
+import threading
 from datetime import datetime, timezone
 
 from events.audit_event import AuditEvent
@@ -20,7 +21,8 @@ class AgentService:
         token_repository,
         complaint_repository,
         authentication_service,
-        audit_event_repository=None
+        audit_event_repository=None,
+        lock = None
     ):
         self.agent_repository = agent_repository
         self.user_repository = user_repository
@@ -28,6 +30,7 @@ class AgentService:
         self.complaint_repository = complaint_repository
         self.authentication_service = authentication_service
         self.audit_event_repository = audit_event_repository
+        self._lock = lock if lock is not None else threading.RLock()
 
     def _audit(self, event_type, user_id, details):
         if self.audit_event_repository is None:
@@ -63,23 +66,23 @@ class AgentService:
         self._require_admin(actor)
         name, email, password = AgentValidator.validate_create(request)
 
-        # Same validation, hashing and duplicate-email check as registration.
-        user = self.authentication_service.create_user(
-            name, email, password, UserRole.AGENT
-        )
+        with self._lock:
+            user = self.authentication_service.create_user(
+                name, email, password, UserRole.AGENT
+            )
 
-        try:
-            agent = self.agent_repository.save(Agent(
-                id=str(uuid.uuid4()),
-                user_id=user.id,
-                name=user.name,
-                email=user.email,
-            ))
-            user.agent_id = agent.id
-            self.user_repository.update(user)
-        except Exception:
-            self.user_repository.delete(user.id)
-            raise
+            try:
+                agent = self.agent_repository.save(Agent(
+                    id=str(uuid.uuid4()),
+                    user_id=user.id,
+                    name=user.name,
+                    email=user.email,
+                ))
+                user.agent_id = agent.id
+                self.user_repository.update(user)
+            except Exception:
+                self.user_repository.delete(user.id)
+                raise
 
         self._audit("AGENT_CREATED", actor.user_id, {"agentId": agent.id})
         return agent
@@ -93,17 +96,19 @@ class AgentService:
 
     def update(self, actor, agent_id, request) -> Agent:
         self._require_admin(actor)
-        agent = self._find(agent_id)
         name = AgentValidator.validate_name(request.name)
 
-        agent.name = name
-        agent.updated_at = datetime.now(timezone.utc)
-        self.agent_repository.update(agent)
+        with self._lock:
+            agent = self._find(agent_id)
 
-        user = self.user_repository.find_by_id(agent.user_id)
-        if user is not None:
-            user.name = name
-            self.user_repository.update(user)
+            agent.name = name
+            agent.updated_at = datetime.now(timezone.utc)
+            self.agent_repository.update(agent)
+
+            user = self.user_repository.find_by_id(agent.user_id)
+            if user is not None:
+                user.name = name
+                self.user_repository.update(user)
 
         self._audit("AGENT_UPDATED", actor.user_id, {"agentId": agent.id})
         return agent
@@ -111,29 +116,30 @@ class AgentService:
     def set_status(self, actor, agent_id, active) -> Agent:
         self._require_admin(actor)
         AgentValidator.validate_active(active)
-        agent = self._find(agent_id)
 
-        if active == agent.is_active:
-            return agent
+        with self._lock:
+            agent = self._find(agent_id)
 
-        user = self.user_repository.find_by_id(agent.user_id)
+            if active == agent.is_active:
+                return agent
 
-        if active:
-            agent.is_active = True
-            agent.updated_at = datetime.now(timezone.utc)
-            self.agent_repository.update(agent)
-            if user is not None:
-                user.is_active = True
-                self.user_repository.update(user)
-            event_type = "AGENT_REACTIVATED"
-        else:
-            # Complaints already assigned stay with the agent until an
-            # ADMIN reassigns or unassigns them.
-            self.agent_repository.deactivate(agent.id)
-            if user is not None:
-                self.user_repository.deactivate(user.id)
-                self.token_repository.delete_all_by_user_id(user.id)
-            event_type = "AGENT_DEACTIVATED"
+            user = self.user_repository.find_by_id(agent.user_id)
+
+            if active:
+                agent.is_active = True
+                agent.updated_at = datetime.now(timezone.utc)
+                self.agent_repository.update(agent)
+                if user is not None:
+                    user.is_active = True
+                    self.user_repository.update(user)
+                event_type = "AGENT_REACTIVATED"
+            else:
+               
+                self.agent_repository.deactivate(agent.id)
+                if user is not None:
+                    self.user_repository.deactivate(user.id)
+                    self.token_repository.delete_all_by_user_id(user.id)
+                event_type = "AGENT_DEACTIVATED"
 
         self._audit(event_type, actor.user_id, {"agentId": agent.id})
         return agent

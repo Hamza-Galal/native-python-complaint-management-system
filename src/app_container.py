@@ -1,7 +1,7 @@
 
 import os
 import uuid
-
+import threading
 from repositories.InMemoryRepository.in_memory_user_repository import InMemoryUserRepository
 from repositories.InMemoryRepository.in_memory_token_repository import InMemoryTokenRepository
 from repositories.InMemoryRepository.in_memory_category_repository import InMemoryCategoryRepository
@@ -47,14 +47,15 @@ class AppContainer:
         self.user_repository = InMemoryUserRepository()
         self.token_repository = InMemoryTokenRepository()
         self.audit_event_repository = InMemoryAuditEventRepository()
-
+        self.state_lock = threading.RLock()
         self.customer_repository = InMemoryCustomerRepository()
 
         self.customer_service = CustomerService(
             self.customer_repository,
             self.user_repository,
             self.token_repository,
-            self.audit_event_repository
+            self.audit_event_repository,
+            self.state_lock
         )
 
         self.customer_profile_creator = (
@@ -75,7 +76,8 @@ class AppContainer:
 
         self.category_service = CategoryService(
             self.category_repository,
-            self.audit_event_repository
+            self.audit_event_repository,
+            self.state_lock
         )
 
         self.seed_admin_user()
@@ -92,7 +94,8 @@ class AppContainer:
             self.complaint_repository,
             self.customer_repository,
             self.category_service,
-            self.event_publisher
+            self.event_publisher,
+            self.state_lock
         )
         self.complaint_query_service = ComplaintQueryService(
             self.complaint_repository,
@@ -107,15 +110,17 @@ class AppContainer:
             self.token_repository,
             self.complaint_repository,
             self.authentication_service,
-            self.audit_event_repository
+            self.audit_event_repository,
+            self.state_lock
         )
-
+        
         self.assignment_service = AssignmentService(
             self.complaint_repository,
             self.agent_repository,
             self.user_repository,
             self.history_repository,
-            self.event_publisher
+            self.event_publisher,
+            self.state_lock
         )
 
     def seed_categories(self):

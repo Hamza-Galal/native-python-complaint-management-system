@@ -21,8 +21,7 @@ class JSONUtils:
 
         try:
             return json.loads(json_data)
-
-        except json.JSONDecodeError as exception:
+        except (json.JSONDecodeError, RecursionError) as exception:
             raise InvalidJsonException() from exception
 
     @staticmethod

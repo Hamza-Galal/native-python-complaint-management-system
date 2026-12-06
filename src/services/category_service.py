@@ -1,4 +1,5 @@
 import uuid
+import threading
 from datetime import datetime, timezone
 
 from events.audit_event import AuditEvent
@@ -13,9 +14,10 @@ from validators.category_validator import CategoryValidator
 
 class CategoryService:
 
-    def __init__(self, category_repository, audit_event_repository=None):
+    def __init__(self, category_repository, audit_event_repository=None, lock=None):
         self.category_repository = category_repository
         self.audit_event_repository = audit_event_repository
+        self._lock = lock if lock is not None else threading.RLock()
 
     def _audit(self, event_type, user_id, details):
         if self.audit_event_repository is None:
@@ -40,14 +42,14 @@ class CategoryService:
     def create(self, actor, request) -> ComplaintCategory:
         self._require_admin(actor)
         name, description = CategoryValidator.validate_request(request)
-        self._ensure_name_available(name)
-
-        category = ComplaintCategory(
-            id=str(uuid.uuid4()),
-            name=name,
-            description=description,
-        )
-        self.category_repository.save(category)
+        with self._lock:
+            self._ensure_name_available(name)
+            category = ComplaintCategory(
+                id=str(uuid.uuid4()),
+                name=name,
+                description=description,
+            )
+            self.category_repository.save(category)
 
         self._audit("CATEGORY_CREATED", actor.user_id, {
             "categoryId": category.id,
@@ -65,7 +67,6 @@ class CategoryService:
         category = self.category_repository.find_by_id(category_id)
         if category is None:
             raise CategoryNotFoundException()
-        # Non-admins must not even know an inactive category exists
         if not category.is_active and actor.role != UserRole.ADMIN:
             raise CategoryNotFoundException()
         return category
@@ -77,12 +78,13 @@ class CategoryService:
             raise CategoryNotFoundException()
 
         name, description = CategoryValidator.validate_request(request)
-        self._ensure_name_available(name, own_id=category.id)
+        with self._lock:
+            self._ensure_name_available(name, own_id=category.id)
 
-        category.name = name
-        category.description = description
-        category.updated_at = datetime.now(timezone.utc)
-        self.category_repository.update(category)
+            category.name = name
+            category.description = description
+            category.updated_at = datetime.now(timezone.utc)
+            self.category_repository.update(category)
 
         self._audit("CATEGORY_UPDATED", actor.user_id, {
             "categoryId": category.id
@@ -93,26 +95,26 @@ class CategoryService:
         self._require_admin(actor)
         CategoryValidator.validate_active(active)
 
-        category = self.category_repository.find_by_id(category_id)
-        if category is None:
-            raise CategoryNotFoundException()
+        with self._lock:
+            category = self.category_repository.find_by_id(category_id)
+            if category is None:
+                raise CategoryNotFoundException()
 
-        # Same state again: 200, nothing changes
-        if category.is_active == active:
-            return category
+            # Same state again: 200, nothing changes
+            if category.is_active == active:
+                return category
 
-        if active:
-            category.is_active = True
-            category.updated_at = datetime.now(timezone.utc)
-            self.category_repository.update(category)
-            event_type = "CATEGORY_ACTIVATED"
-        else:
-            self.category_repository.deactivate(category.id)
-            event_type = "CATEGORY_DEACTIVATED"
+            if active:
+                category.is_active = True
+                category.updated_at = datetime.now(timezone.utc)
+                self.category_repository.update(category)
+                event_type = "CATEGORY_ACTIVATED"
+            else:
+                self.category_repository.deactivate(category.id)
+                event_type = "CATEGORY_DEACTIVATED"
 
         self._audit(event_type, actor.user_id, {"categoryId": category.id})
         return category
-
     def get_active_category(self, category_id) -> ComplaintCategory:
         """Used by complaint submission (Assignment 5)."""
         category = self.category_repository.find_by_id(category_id)

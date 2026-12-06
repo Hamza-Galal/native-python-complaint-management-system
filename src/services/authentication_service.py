@@ -4,7 +4,7 @@ import hmac
 import secrets
 import re
 import uuid
-
+import threading
 from datetime import datetime, timezone, timedelta
 
 from models.user import User
@@ -29,6 +29,9 @@ class AuthenticationService:
     HASH_ITERATIONS = 600000
     SALT_LENGTH = 16
     TOKEN_EXPIRATION_HOURS = 24
+    NAME_MAX = 100
+    EMAIL_MAX = 254
+    PASSWORD_MAX = 128
 
     def __init__(
         self,
@@ -41,6 +44,8 @@ class AuthenticationService:
         self.token_repository = token_repository
         self.customer_profile_creator = customer_profile_creator
         self.audit_event_repository = audit_event_repository
+        self._create_lock = threading.Lock()
+        self._dummy_hash, self._dummy_salt = self.hash_password("dummy-password")
 
 
     def publish_audit_event(
@@ -100,6 +105,14 @@ class AuthenticationService:
         if not name:
             raise InvalidRegistrationException("Name is required")
 
+        if len(name) > self.NAME_MAX:
+            raise InvalidRegistrationException(
+                f"Name must be at most {self.NAME_MAX} characters"
+            )
+
+        if len(email) > self.EMAIL_MAX:
+            raise InvalidRegistrationException("Email is too long")
+
         email_pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
         if not re.match(email_pattern, email):
@@ -110,21 +123,27 @@ class AuthenticationService:
                 "Password must be at least 8 characters"
             )
 
-        if self.user_repository.find_by_email(email):
-            raise DuplicateEmailException()
+        if len(password) > self.PASSWORD_MAX:
+            raise InvalidRegistrationException(
+                f"Password must be at most {self.PASSWORD_MAX} characters"
+            )
 
-        password_hash, salt = self.hash_password(password)
+        with self._create_lock:
+            if self.user_repository.find_by_email(email):
+                raise DuplicateEmailException()
 
-        user = User(
-            id=str(uuid.uuid4()),
-            name=name,
-            email=email,
-            password_hash=password_hash,
-            salt=salt,
-            role=role
-        )
+            password_hash, salt = self.hash_password(password)
 
-        return self.user_repository.save(user)
+            user = User(
+                id=str(uuid.uuid4()),
+                name=name,
+                email=email,
+                password_hash=password_hash,
+                salt=salt,
+                role=role
+            )
+
+            return self.user_repository.save(user)
 
     def register(self, name: str, email: str, password: str) -> User:
 
@@ -157,23 +176,31 @@ class AuthenticationService:
 
         email = email.strip().lower()
 
+
         user = self.user_repository.find_by_email(email)
 
-        if (
-            user is None
-            or not user.is_active
-            or not self.verify_password(
-                password,
-                user.password_hash,
-                user.salt
+        if len(password) > self.PASSWORD_MAX:
+            valid = False
+        elif user is None:
+            self.verify_password(
+                password, self._dummy_hash, self._dummy_salt
             )
-        ):
+            valid = False
+        else:
+            valid = self.verify_password(
+                password, user.password_hash, user.salt
+            )
+
+        if user is None or not user.is_active or not valid:
             self.publish_audit_event(
                 event_type="USER_LOGIN_FAILED",
                 user_id=user.id if user is not None else "unknown",
                 details={"email": email}
             )
             raise InvalidCredentialsException()
+
+
+        self.token_repository.delete_expired(datetime.now(timezone.utc))
         
         token = secrets.token_urlsafe(32)
 
@@ -214,7 +241,6 @@ class AuthenticationService:
             expires_at=expires_at,
             user=authenticated_user
         )
-
     
     def validate_token(self, token: str) -> AuthenticatedUser:
 

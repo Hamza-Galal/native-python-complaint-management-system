@@ -1,4 +1,4 @@
-
+from exceptions.invalid_sort_parameter_exception import InvalidSortParameterException
 from models.Enums.complaint_status import ComplaintStatus
 from models.Enums.complaint_priority import ComplaintPriority
 from exceptions.invalid_search_parameter_exception import (
@@ -93,9 +93,7 @@ class ComplaintSearchValidator:
             not isinstance(sort_by, str)
             or sort_by not in cls.VALID_SORT_FIELDS
         ):
-            raise InvalidSearchParameterException(
-                "Invalid sortBy value."
-            )
+            raise InvalidSortParameterException("Invalid sortBy value.")
 
         return sort_by
 
@@ -108,7 +106,7 @@ class ComplaintSearchValidator:
             not isinstance(sort_direction, str)
             or sort_direction not in cls.VALID_SORT_DIRECTIONS
         ):
-            raise InvalidSearchParameterException(
+            raise InvalidSortParameterException(
                 "sortDirection must be ASC or DESC."
             )
 

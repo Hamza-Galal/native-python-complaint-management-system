@@ -20,7 +20,7 @@ class GlobalExceptionHandler:
             message = "An Unexpected Error Occurred"
 
         error_response = {
-            "timestamp": datetime.now(timezone.utc).isoformat(
+                "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(
                 timespec="seconds"
             ),
             "status": status_code,
