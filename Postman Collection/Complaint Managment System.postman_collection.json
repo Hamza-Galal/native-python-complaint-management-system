@@ -1,0 +1,438 @@
+{
+  "info": {
+    "_collection_link": "https://go.postman.co/collection/56536049-ff828376-df53-4bd6-98c2-a5357e502bf6?source=collection_link",
+    "_exporter_id": "56536049",
+    "_postman_id": "ff828376-df53-4bd6-98c2-a5357e502bf6",
+    "name": "Complaint Managment System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "register customer",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"name\": \"Alice\", \"email\": \"alice@example.com\", \"password\": \"Password123\" }"
+        },
+        "description": "This is a GET request and it is used to \"get\" data from an endpoint. There is no request body for a GET request, but you can use query parameters to help specify the resource you want data on (e.g., in this request, we have `id=1`).\n\nA successful GET response will have a `200 OK` status, and should include some kind of response body - for example, HTML web content or JSON data.",
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/auth/register"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Log in as customer",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"email\": \"alice@example.com\", \"password\": \"Password123\" }"
+        },
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/auth/login"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Log in as admin",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"email\": \"admin@cms.local\", \"password\": \"Admin@12345\" }"
+        },
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/auth/login"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "create an agent",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0b8u}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"name\": \"Agent One\", \"email\": \"agent1@cms.local\", \"password\": \"Password123\" }"
+        },
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "agents"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/agents"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "log in as agent",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"email\": \"agent1@cms.local\", \"password\": \"Password123\" }"
+        },
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/auth/login"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "List Categories",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0b8u}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "header": [],
+        "method": "GET",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "categories"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/categories"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "submit complaint",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0zkx}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"title\": \"Charged twice\", \"description\": \"I was charged twice for my last order\", \"categoryId\": \"2b6e3d70-2ae7-426c-85a5-7bc150f8bb5a\" }"
+        },
+        "header": [],
+        "method": "POST",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/complaints"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Assign complaints",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0b8u}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \r\n    \"agentId\": \"c643530c-059f-48e1-bcf4-ec0369465628\" \r\n    }"
+        },
+        "header": [],
+        "method": "PATCH",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints",
+            "d9291f65-9bca-4a5d-b7ad-47dd2961c54f",
+            "assign"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/complaints/d9291f65-9bca-4a5d-b7ad-47dd2961c54f/assign"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "status changes",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0ti2}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{ \"status\": \"WAITING_FOR_CUSTOMER\", \"reason\": \"Please send the invoice number\" }"
+        },
+        "header": [],
+        "method": "PATCH",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints",
+            "d9291f65-9bca-4a5d-b7ad-47dd2961c54f",
+            "status"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/complaints/d9291f65-9bca-4a5d-b7ad-47dd2961c54f/status"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Complaint History as agent",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0ti2}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "header": [],
+        "method": "GET",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints",
+            "d9291f65-9bca-4a5d-b7ad-47dd2961c54f",
+            "history"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/complaints/d9291f65-9bca-4a5d-b7ad-47dd2961c54f/history"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Complaint history as customer",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0zkx}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "header": [],
+        "method": "GET",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints",
+            "d9291f65-9bca-4a5d-b7ad-47dd2961c54f",
+            "history"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "raw": "http://localhost:8880/api/complaints/d9291f65-9bca-4a5d-b7ad-47dd2961c54f/history"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Search complaints",
+      "request": {
+        "auth": {
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{auth_secret_0b8u}}"
+            }
+          ],
+          "type": "bearer"
+        },
+        "header": [],
+        "method": "GET",
+        "url": {
+          "host": [
+            "localhost"
+          ],
+          "path": [
+            "api",
+            "complaints"
+          ],
+          "port": "8880",
+          "protocol": "http",
+          "query": [
+            {
+              "key": "status",
+              "value": "WAITING_FOR_CUSTOMER"
+            },
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "5"
+            },
+            {
+              "key": "sortBy",
+              "value": "updatedAt"
+            },
+            {
+              "key": "sortDirection",
+              "value": "DESC"
+            }
+          ],
+          "raw": "http://localhost:8880/api/complaints?status=WAITING_FOR_CUSTOMER&page=0&size=5&sortBy=updatedAt&sortDirection=DESC"
+        }
+      },
+      "response": []
+    }
+  ]
+}
