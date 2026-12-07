@@ -19,7 +19,7 @@ from services.complaint_service import ComplaintService
 from services.complaint_query_service import ComplaintQueryService
 from services.agent_service import AgentService
 from services.assignment_service import AssignmentService
-
+from services.complaint_workflow_service import ComplaintWorkflowService
 from events.event_publisher import EventPublisher
 
 from models.complaint_category import ComplaintCategory
@@ -119,6 +119,14 @@ class AppContainer:
             self.agent_repository,
             self.user_repository,
             self.history_repository,
+            self.event_publisher,
+            self.state_lock
+        )
+
+        self.complaint_workflow_service = ComplaintWorkflowService(
+            self.complaint_repository,
+            self.history_repository,
+            self.authorization_service,
             self.event_publisher,
             self.state_lock
         )

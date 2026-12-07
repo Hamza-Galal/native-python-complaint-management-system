@@ -1,7 +1,7 @@
 
 from routing.router import Router
 from servers.http_server_manager import HTTPServerManager
-
+from handlers.complaint_workflow_handler import ComplaintWorkflowHandler
 from handlers.health_handler import HealthHandler
 from handlers.auth_handler import AuthHandler
 from handlers.customer_handler import CustomerHandler
@@ -194,6 +194,22 @@ def main():
         "/api/complaints/<complaintId>/unassign",
         assignment_handler.unassign
     )
+    workflow_handler = ComplaintWorkflowHandler(
+        app_container.authentication_service,
+        app_container.complaint_workflow_service
+    )
+
+    router.register(
+        "PATCH",
+        "/api/complaints/<complaintId>/status",
+        workflow_handler.update_status
+    )
+    router.register(
+        "GET",
+        "/api/complaints/<complaintId>/history",
+        workflow_handler.get_history
+    )
+
 
     server_manager = HTTPServerManager(
         router,
