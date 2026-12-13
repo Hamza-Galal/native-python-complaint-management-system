@@ -1,4 +1,3 @@
-
 from routing.router import Router
 from servers.http_server_manager import HTTPServerManager
 from handlers.complaint_workflow_handler import ComplaintWorkflowHandler
@@ -9,6 +8,8 @@ from handlers.category_handler import CategoryHandler
 from handlers.complaint_handler import ComplaintHandler
 from handlers.agent_handler import AgentHandler
 from handlers.assignment_handler import AssignmentHandler
+from handlers.resolution_handler import ResolutionHandler  # NEW
+from handlers.feedback_handler import FeedbackHandler  # NEW
 
 from app_container import AppContainer
 
@@ -210,6 +211,39 @@ def main():
         workflow_handler.get_history
     )
 
+    # NEW: Resolution, reopening, closing and feedback endpoints ----------
+    resolution_handler = ResolutionHandler(
+        app_container.authentication_service,
+        app_container.resolution_service
+    )
+
+    router.register(
+        "POST",
+        "/api/complaints/<complaintId>/resolve",
+        resolution_handler.resolve
+    )
+    router.register(
+        "POST",
+        "/api/complaints/<complaintId>/reopen",
+        resolution_handler.reopen
+    )
+    router.register(
+        "POST",
+        "/api/complaints/<complaintId>/close",
+        resolution_handler.close
+    )
+
+    feedback_handler = FeedbackHandler(
+        app_container.authentication_service,
+        app_container.feedback_service
+    )
+
+    router.register(
+        "POST",
+        "/api/complaints/<complaintId>/feedback",
+        feedback_handler.submit
+    )
+    # ---------------------------------------------------------------------
 
     server_manager = HTTPServerManager(
         router,

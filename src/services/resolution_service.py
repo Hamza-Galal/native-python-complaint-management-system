@@ -1,0 +1,263 @@
+import uuid
+import threading
+from datetime import datetime, timedelta, timezone
+
+from models.Enums.user_role import UserRole
+from models.Enums.complaint_status import ComplaintStatus
+from models.Enums.history_change_type import HistoryChangeType
+from models.complaint_history import ComplaintHistory
+from models.resolution import Resolution
+from events.complaint_resolved_event import ComplaintResolvedEvent
+from events.complaint_reopened_event import ComplaintReopenedEvent
+from events.complaint_status_changed_event import ComplaintStatusChangedEvent
+from exceptions.complaint_not_found_exception import ComplaintNotFoundException
+from exceptions.complaint_access_denied_exception import (
+    ComplaintAccessDeniedException
+)
+from exceptions.complaint_already_closed_exception import (
+    ComplaintAlreadyClosedException
+)
+from exceptions.resolution_not_allowed_exception import (
+    ResolutionNotAllowedException
+)
+from exceptions.reopening_not_allowed_exception import (
+    ReopeningNotAllowedException
+)
+from exceptions.status_update_exception import StatusUpdateException
+from validators.resolution_validator import ResolutionValidator
+from validators.status_transition_validator import StatusTransitionValidator
+
+S = ComplaintStatus
+
+
+class ResolutionService:
+
+    # A complaint can be reopened within this many days of its latest
+    # resolution (resolvedAt).
+    REOPEN_PERIOD_DAYS = 7
+
+    def __init__(self, complaint_repository, resolution_repository,
+                 history_repository, authorization_service,
+                 event_publisher, lock=None):
+        self.complaint_repository = complaint_repository
+        self.resolution_repository = resolution_repository
+        self.history_repository = history_repository
+        self.authorization_service = authorization_service
+        self.event_publisher = event_publisher
+        self._lock = lock if lock is not None else threading.RLock()
+
+    # ------------------------------------------------------------ helpers
+    def _get_complaint(self, complaint_id):
+        complaint = self.complaint_repository.find_by_id(complaint_id)
+        if complaint is None:
+            raise ComplaintNotFoundException()
+        return complaint
+
+    @staticmethod
+    def _snapshot(complaint):
+        return (complaint.status, complaint.updated_at,
+                complaint.first_response_at, complaint.resolved_at,
+                complaint.reopened_at, complaint.closed_at)
+
+    @staticmethod
+    def _restore(complaint, snapshot):
+        (complaint.status, complaint.updated_at, complaint.first_response_at,
+         complaint.resolved_at, complaint.reopened_at,
+         complaint.closed_at) = snapshot
+
+    def _persist(self, complaint, snapshot, previous, actor, now,
+                 reason=None, resolution=None):
+        """Save the complaint, optional resolution and the STATUS history
+        record. Rolls the complaint back if anything fails."""
+        try:
+            if self.complaint_repository.update(complaint) is None:
+                raise StatusUpdateException("The complaint no longer exists")
+            if resolution is not None:
+                self.resolution_repository.save(resolution)
+            self.history_repository.save(ComplaintHistory(
+                id=str(uuid.uuid4()),
+                complaint_id=complaint.id,
+                change_type=HistoryChangeType.STATUS,
+                previous_value=previous.value,
+                new_value=complaint.status.value,
+                actor_user_id=actor.user_id,
+                reason=reason,
+                created_at=now,
+            ))
+        except StatusUpdateException:
+            self._restore(complaint, snapshot)
+            raise
+        except Exception as exception:
+            self._restore(complaint, snapshot)
+            self.complaint_repository.update(complaint)
+            raise StatusUpdateException() from exception
+
+    def _latest_resolved_at(self, complaint):
+        resolved_at = complaint.resolved_at
+        if resolved_at is None:
+            resolutions = self.resolution_repository.find_by_complaint_id(
+                complaint.id
+            )
+            if resolutions:
+                resolved_at = resolutions[-1].resolved_at
+        if resolved_at is not None and resolved_at.tzinfo is None:
+            resolved_at = resolved_at.replace(tzinfo=timezone.utc)
+        return resolved_at
+
+    # ------------------------------------------- POST /complaints/{id}/resolve
+    def resolve(self, actor, complaint_id, request):
+        # Customers never resolve (checked first so they can't probe ids).
+        if actor.role == UserRole.CUSTOMER:
+            raise ComplaintAccessDeniedException(
+                "Customers cannot resolve complaints"
+            )
+
+        details = ResolutionValidator.validate_resolve(request)
+
+        with self._lock:
+            complaint = self._get_complaint(complaint_id)
+
+            if not self.authorization_service.can_manage_complaint(
+                actor, complaint
+            ):
+                raise ComplaintAccessDeniedException(
+                    "Only the assigned agent or an admin can resolve "
+                    "this complaint"
+                )
+
+            if complaint.status != S.IN_PROGRESS:
+                raise ResolutionNotAllowedException(
+                    "A complaint can be resolved only when it is "
+                    f"IN_PROGRESS (current status: {complaint.status.value})"
+                )
+
+            previous = complaint.status
+            snapshot = self._snapshot(complaint)
+            now = datetime.now(timezone.utc)
+
+            complaint.status = S.RESOLVED
+            complaint.resolved_at = now
+            complaint.updated_at = now
+            if complaint.first_response_at is None:
+                complaint.first_response_at = now
+
+            resolution = Resolution(
+                id=str(uuid.uuid4()),
+                complaint_id=complaint.id,
+                resolved_by_user_id=actor.user_id,
+                resolution_details=details,
+                resolved_at=now,
+            )
+
+            self._persist(complaint, snapshot, previous, actor, now,
+                          resolution=resolution)
+
+            # Only ComplaintResolvedEvent (not also StatusChangedEvent).
+            self.event_publisher.publish(ComplaintResolvedEvent(
+                complaint_id=complaint.id,
+                resolution_id=resolution.id,
+                resolved_by_user_id=actor.user_id,
+                created_at=now,
+            ))
+            return complaint
+
+    # -------------------------------------------- POST /complaints/{id}/reopen
+    def reopen(self, actor, complaint_id, request):
+        # Agents can never reopen; only ADMIN or the owning customer.
+        if actor.role == UserRole.AGENT:
+            raise ComplaintAccessDeniedException(
+                "Only the complaint's customer or an admin can reopen it"
+            )
+
+        with self._lock:
+            complaint = self._get_complaint(complaint_id)
+
+            if not self.authorization_service.can_view_complaint(
+                actor, complaint
+            ):
+                raise ComplaintAccessDeniedException(
+                    "Only the complaint's customer or an admin can "
+                    "reopen it"
+                )
+
+            reason = ResolutionValidator.validate_reopen(request)
+
+            if complaint.status == S.CLOSED:
+                raise ComplaintAlreadyClosedException(
+                    "A closed complaint can never be reopened"
+                )
+            if complaint.status != S.RESOLVED:
+                raise ReopeningNotAllowedException(
+                    "Only a RESOLVED complaint can be reopened "
+                    f"(current status: {complaint.status.value})"
+                )
+
+            now = datetime.now(timezone.utc)
+            resolved_at = self._latest_resolved_at(complaint)
+            if resolved_at is None or now - resolved_at > timedelta(
+                days=self.REOPEN_PERIOD_DAYS
+            ):
+                raise ReopeningNotAllowedException(
+                    "The reopening period of "
+                    f"{self.REOPEN_PERIOD_DAYS} days has expired"
+                )
+
+            StatusTransitionValidator.validate_transition(
+                complaint.status, S.REOPENED, via_status_endpoint=False
+            )
+
+            previous = complaint.status
+            snapshot = self._snapshot(complaint)
+
+            # The assigned agent is kept untouched.
+            complaint.status = S.REOPENED
+            complaint.reopened_at = now
+            complaint.updated_at = now
+
+            self._persist(complaint, snapshot, previous, actor, now,
+                          reason=reason)
+
+            # Only ComplaintReopenedEvent (not also StatusChangedEvent).
+            self.event_publisher.publish(ComplaintReopenedEvent(
+                complaint_id=complaint.id,
+                actor_user_id=actor.user_id,
+                reason=reason,
+                created_at=now,
+            ))
+            return complaint
+
+    # --------------------------------------------- POST /complaints/{id}/close
+    def close(self, actor, complaint_id):
+        if actor.role != UserRole.ADMIN:
+            raise ComplaintAccessDeniedException(
+                "Only an admin can close a complaint"
+            )
+
+        with self._lock:
+            complaint = self._get_complaint(complaint_id)
+
+            # CLOSED/REJECTED -> 409 ComplaintAlreadyClosedException,
+            # anything but RESOLVED -> 409 InvalidStatusTransitionException.
+            StatusTransitionValidator.validate_transition(
+                complaint.status, S.CLOSED, via_status_endpoint=False
+            )
+
+            previous = complaint.status
+            snapshot = self._snapshot(complaint)
+            now = datetime.now(timezone.utc)
+
+            complaint.status = S.CLOSED
+            complaint.closed_at = now
+            complaint.updated_at = now
+
+            self._persist(complaint, snapshot, previous, actor, now)
+
+            self.event_publisher.publish(ComplaintStatusChangedEvent(
+                complaint_id=complaint.id,
+                previous_status=previous.value,
+                new_status=S.CLOSED.value,
+                actor_user_id=actor.user_id,
+                reason=None,
+                created_at=now,
+            ))
+            return complaint

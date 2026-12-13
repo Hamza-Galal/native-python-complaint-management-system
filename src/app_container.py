@@ -1,4 +1,3 @@
-
 import os
 import uuid
 import threading
@@ -10,6 +9,8 @@ from repositories.InMemoryRepository.in_memory_audit_event_repository import InM
 from repositories.InMemoryRepository.in_memory_complaint_repository import InMemoryComplaintRepository
 from repositories.InMemoryRepository.in_memory_agent_repository import InMemoryAgentRepository
 from repositories.InMemoryRepository.in_memory_complaint_history_repository import InMemoryComplaintHistoryRepository
+from repositories.InMemoryRepository.in_memory_resolution_repository import InMemoryResolutionRepository  # NEW
+from repositories.InMemoryRepository.in_memory_feedback_repository import InMemoryFeedbackRepository  # NEW
 
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
@@ -20,6 +21,8 @@ from services.complaint_query_service import ComplaintQueryService
 from services.agent_service import AgentService
 from services.assignment_service import AssignmentService
 from services.complaint_workflow_service import ComplaintWorkflowService
+from services.resolution_service import ResolutionService  # NEW
+from services.feedback_service import FeedbackService  # NEW
 from events.event_publisher import EventPublisher
 
 from models.complaint_category import ComplaintCategory
@@ -87,6 +90,8 @@ class AppContainer:
         self.complaint_repository = InMemoryComplaintRepository()
         self.agent_repository = InMemoryAgentRepository()
         self.history_repository = InMemoryComplaintHistoryRepository()
+        self.resolution_repository = InMemoryResolutionRepository()  # NEW
+        self.feedback_repository = InMemoryFeedbackRepository()  # NEW
 
         self.event_publisher = EventPublisher()
 
@@ -130,6 +135,24 @@ class AppContainer:
             self.event_publisher,
             self.state_lock
         )
+
+        # NEW ------------------------------------------------------------
+        self.resolution_service = ResolutionService(
+            self.complaint_repository,
+            self.resolution_repository,
+            self.history_repository,
+            self.authorization_service,
+            self.event_publisher,
+            self.state_lock
+        )
+
+        self.feedback_service = FeedbackService(
+            self.complaint_repository,
+            self.feedback_repository,
+            self.audit_event_repository,
+            self.state_lock
+        )
+        # ----------------------------------------------------------------
 
     def seed_categories(self):
         for name in self.DEFAULT_CATEGORIES:
