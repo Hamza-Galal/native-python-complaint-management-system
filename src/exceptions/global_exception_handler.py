@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from exceptions.application_exception import ApplicationException
