@@ -12,6 +12,7 @@ from handlers.assignment_handler import AssignmentHandler
 from handlers.resolution_handler import ResolutionHandler
 from handlers.feedback_handler import FeedbackHandler
 from handlers.comment_handler import CommentHandler
+from handlers.priority_sla_handler import PrioritySlaHandler
 
 from app_container import AppContainer
 
@@ -93,6 +94,32 @@ def main():
 
     router.register("POST", "/api/complaints", complaint_handler.create)
     router.register("GET", "/api/complaints", complaint_handler.get_all)
+
+    priority_sla_handler = PrioritySlaHandler(
+        app_container.authentication_service,
+        app_container.priority_service,
+        app_container.sla_service
+    )
+
+    # Register the fixed overdue path before the generic complaint ID path.
+    router.register(
+        "GET",
+        "/api/complaints/overdue",
+        priority_sla_handler.get_overdue
+    )
+
+    router.register(
+        "PATCH",
+        "/api/complaints/<complaintId>/priority",
+        priority_sla_handler.update_priority
+    )
+
+    router.register(
+        "GET",
+        "/api/complaints/<complaintId>/sla",
+        priority_sla_handler.get_sla
+    )
+
     router.register("GET", "/api/complaints/<complaintId>", complaint_handler.get_by_id)
     router.register("GET", "/api/customers/<customerId>/complaints", complaint_handler.get_customer_complaints)
     router.register("GET", "/api/agents/<agentId>/complaints", complaint_handler.get_agent_complaints)

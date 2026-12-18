@@ -11,6 +11,7 @@ from repositories.InMemoryRepository.in_memory_customer_repository import InMemo
 from repositories.InMemoryRepository.in_memory_complaint_repository import InMemoryComplaintRepository
 from repositories.InMemoryRepository.in_memory_agent_repository import InMemoryAgentRepository
 from repositories.InMemoryRepository.in_memory_complaint_history_repository import InMemoryComplaintHistoryRepository
+from repositories.InMemoryRepository.in_memory_escalation_repository import InMemoryEscalationRepository
 from repositories.InMemoryRepository.in_memory_resolution_repository import InMemoryResolutionRepository
 from repositories.InMemoryRepository.in_memory_feedback_repository import InMemoryFeedbackRepository
 from repositories.InMemoryRepository.in_memory_comment_repository import InMemoryCommentRepository
@@ -27,6 +28,9 @@ from services.complaint_workflow_service import ComplaintWorkflowService
 from services.resolution_service import ResolutionService
 from services.feedback_service import FeedbackService
 from services.comment_service import CommentService
+from services.priority_service import PriorityService
+from services.sla_service import SlaService
+from services.escalation_service import EscalationService
 
 from events.event_publisher import EventPublisher
 
@@ -95,10 +99,32 @@ class AppContainer:
 
         self.agent_repository = InMemoryAgentRepository()
         self.history_repository = InMemoryComplaintHistoryRepository()
+        self.escalation_repository = InMemoryEscalationRepository(self.state_lock)
         self.resolution_repository = InMemoryResolutionRepository()
         self.feedback_repository = InMemoryFeedbackRepository()
 
         self.event_publisher = EventPublisher()
+
+        self.priority_service = PriorityService(
+            self.complaint_repository,
+            self.history_repository,
+            self.authorization_service,
+            self.event_publisher,
+            self.state_lock
+        )
+
+        self.escalation_service = EscalationService(
+            self.escalation_repository,
+            self.event_publisher,
+            self.state_lock
+        )
+
+        self.sla_service = SlaService(
+            self.complaint_repository,
+            self.authorization_service,
+            self.escalation_service,
+            self.state_lock
+        )
 
         self.complaint_service = ComplaintService(
             self.complaint_repository,
