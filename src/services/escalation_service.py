@@ -1,11 +1,9 @@
 ﻿import uuid
 import threading
 
-from datetime import datetime, timezone
-
 from models.escalation import Escalation
 from events.complaint_escalated_event import ComplaintEscalatedEvent
-
+from utils.sla_calculator import SlaCalculator
 from exceptions.escalation_exception import EscalationException
 
 
@@ -20,7 +18,7 @@ class EscalationService:
 
     def escalate_if_needed(self, complaint, deadline, now=None):
 
-        now = now or datetime.now(timezone.utc)
+        now = now or SlaCalculator.utc_now()
 
         with self._lock:
             existing = self.escalation_repository.find_by_complaint_id_and_event_type(

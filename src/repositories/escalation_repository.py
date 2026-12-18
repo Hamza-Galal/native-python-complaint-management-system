@@ -8,6 +8,10 @@ class EscalationRepository(ABC):
         pass
 
     @abstractmethod
+    def find_by_id(self, escalation_id):
+        pass
+
+    @abstractmethod
     def find_by_complaint_id(self, complaint_id):
         pass
 

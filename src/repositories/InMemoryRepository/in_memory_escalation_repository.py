@@ -1,4 +1,5 @@
 ﻿import threading
+
 from repositories.escalation_repository import EscalationRepository
 
 
@@ -12,6 +13,10 @@ class InMemoryEscalationRepository(EscalationRepository):
         with self.lock:
             self.escalations[escalation.id] = escalation
             return escalation
+
+    def find_by_id(self, escalation_id):
+        with self.lock:
+            return self.escalations.get(escalation_id)
 
     def find_by_complaint_id(self, complaint_id):
         with self.lock:
