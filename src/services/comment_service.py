@@ -77,13 +77,13 @@ class CommentService:
 
             complaint = self._get_complaint(complaint_id)
 
-            self._validate_complaint_status(complaint)
-
             self._authorize_create(
                 actor,
                 complaint,
                 request.type
             )
+
+            self._validate_complaint_status(complaint)
 
             content = CommentValidator.validate(
                 request.content
