@@ -31,6 +31,26 @@ from services.comment_service import CommentService
 from services.priority_service import PriorityService
 from services.sla_service import SlaService
 from services.escalation_service import EscalationService
+from services.audit_log_service import AuditLogService
+from services.notification_service import NotificationService
+
+from repositories.InMemoryRepository.in_memory_audit_log_repository import InMemoryAuditLogRepository
+from repositories.InMemoryRepository.in_memory_notification_repository import InMemoryNotificationRepository
+
+from listeners.audit_log_listener import AuditLogListener
+from listeners.notification_listener import NotificationListener
+
+from events.audit_event import AuditEvent
+from events.complaint_submitted_event import ComplaintSubmittedEvent
+from events.complaint_assigned_event import ComplaintAssignedEvent
+from events.complaint_unassigned_event import ComplaintUnassignedEvent
+from events.complaint_status_changed_event import ComplaintStatusChangedEvent
+from events.complaint_resolved_event import ComplaintResolvedEvent
+from events.complaint_reopened_event import ComplaintReopenedEvent
+from events.new_comment_event import NewCommentEvent
+from events.complaint_priority_changed_event import ComplaintPriorityChangedEvent
+from events.complaint_escalated_event import ComplaintEscalatedEvent
+from events.publishing_audit_event_repository import PublishingAuditEventRepository
 
 from events.event_publisher import EventPublisher
 
@@ -58,7 +78,12 @@ class AppContainer:
 
         self.user_repository = InMemoryUserRepository()
         self.token_repository = InMemoryTokenRepository()
-        self.audit_event_repository = InMemoryAuditEventRepository()
+        self.event_publisher = EventPublisher()
+        # AuditEvents are stored as before and also reach the listeners.
+        self.audit_event_repository = PublishingAuditEventRepository(
+            InMemoryAuditEventRepository(),
+            self.event_publisher
+        )
         self.state_lock = threading.RLock()
         self.customer_repository = InMemoryCustomerRepository()
 
@@ -102,8 +127,6 @@ class AppContainer:
         self.escalation_repository = InMemoryEscalationRepository(self.state_lock)
         self.resolution_repository = InMemoryResolutionRepository()
         self.feedback_repository = InMemoryFeedbackRepository()
-
-        self.event_publisher = EventPublisher()
 
         self.priority_service = PriorityService(
             self.complaint_repository,
@@ -190,6 +213,50 @@ class AppContainer:
             self.audit_event_repository,
             self.state_lock
         )
+
+        self._wire_audit_and_notifications()
+
+    def _wire_audit_and_notifications(self):
+        self.audit_log_repository = InMemoryAuditLogRepository()
+        self.notification_repository = InMemoryNotificationRepository()
+
+        self.audit_log_service = AuditLogService(self.audit_log_repository)
+        self.notification_service = NotificationService(
+            self.notification_repository
+        )
+
+        audit_listener = AuditLogListener(
+            self.audit_log_service,
+            self.user_repository,
+            self.customer_repository
+        )
+        notification_listener = NotificationListener(
+            self.notification_service,
+            self.complaint_repository,
+            self.customer_repository,
+            self.agent_repository,
+            self.user_repository
+        )
+
+        subscribe = self.event_publisher.subscribe
+
+        subscribe(AuditEvent, audit_listener.on_audit_event)
+        subscribe(ComplaintSubmittedEvent, audit_listener.on_submitted)
+        subscribe(ComplaintAssignedEvent, audit_listener.on_assigned)
+        subscribe(ComplaintUnassignedEvent, audit_listener.on_unassigned)
+        subscribe(ComplaintStatusChangedEvent, audit_listener.on_status_changed)
+        subscribe(ComplaintResolvedEvent, audit_listener.on_resolved)
+        subscribe(ComplaintReopenedEvent, audit_listener.on_reopened)
+        subscribe(NewCommentEvent, audit_listener.on_new_comment)
+        subscribe(ComplaintPriorityChangedEvent, audit_listener.on_priority_changed)
+        subscribe(ComplaintEscalatedEvent, audit_listener.on_escalated)
+
+        subscribe(ComplaintAssignedEvent, notification_listener.on_assigned)
+        subscribe(ComplaintStatusChangedEvent, notification_listener.on_status_changed)
+        subscribe(ComplaintResolvedEvent, notification_listener.on_resolved)
+        subscribe(ComplaintReopenedEvent, notification_listener.on_reopened)
+        subscribe(NewCommentEvent, notification_listener.on_new_comment)
+        subscribe(ComplaintEscalatedEvent, notification_listener.on_escalated)
 
     def seed_categories(self):
         for name in self.DEFAULT_CATEGORIES:
