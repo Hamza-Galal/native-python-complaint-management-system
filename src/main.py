@@ -9,6 +9,8 @@ from handlers.category_handler import CategoryHandler
 from handlers.complaint_handler import ComplaintHandler
 from handlers.agent_handler import AgentHandler
 from handlers.assignment_handler import AssignmentHandler
+from handlers.audit_log_handler import AuditLogHandler
+from handlers.notification_handler import NotificationHandler
 from handlers.resolution_handler import ResolutionHandler
 from handlers.feedback_handler import FeedbackHandler
 from handlers.comment_handler import CommentHandler
@@ -192,6 +194,26 @@ def main():
         "POST",
         "/api/complaints/<complaintId>/feedback",
         feedback_handler.submit
+    )
+
+    # Audit log and notification endpoints
+    audit_log_handler = AuditLogHandler(
+        app_container.authentication_service,
+        app_container.audit_log_service
+    )
+
+    router.register("GET", "/api/audit-logs", audit_log_handler.get_all)
+
+    notification_handler = NotificationHandler(
+        app_container.authentication_service,
+        app_container.notification_service
+    )
+
+    router.register("GET", "/api/notifications", notification_handler.get_all)
+    router.register(
+        "PATCH",
+        "/api/notifications/<notificationId>/read",
+        notification_handler.mark_read
     )
 
     server_manager = HTTPServerManager(
