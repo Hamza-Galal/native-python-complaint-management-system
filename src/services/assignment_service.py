@@ -1,7 +1,7 @@
 import uuid
 import threading
 from datetime import datetime, timezone
-
+from events.complaint_status_changed_event import ComplaintStatusChangedEvent
 from models.Enums.user_role import UserRole
 from models.Enums.complaint_status import ComplaintStatus
 from models.Enums.history_change_type import HistoryChangeType
@@ -125,17 +125,43 @@ class AssignmentService:
                 )
 
             previous = complaint.assigned_agent_id
+            previous_status = complaint.status
             now = datetime.now(timezone.utc)
 
             complaint.assigned_agent_id = None
+            if previous_status in (
+                ComplaintStatus.IN_PROGRESS,
+                ComplaintStatus.WAITING_FOR_CUSTOMER
+            ):
+                complaint.status = ComplaintStatus.UNDER_REVIEW
             complaint.updated_at = now
             self.complaint_repository.update(complaint)
-
             self._record(complaint, previous, None, actor, now)
+
             self.event_publisher.publish(ComplaintUnassignedEvent(
                 complaint_id=complaint.id,
                 previous_agent_id=previous,
                 actor_user_id=actor.user_id,
                 created_at=now,
             ))
+
+            if complaint.status != previous_status:
+                self.history_repository.save(ComplaintHistory(
+                    id=str(uuid.uuid4()),
+                    complaint_id=complaint.id,
+                    change_type=HistoryChangeType.STATUS,
+                    previous_value=previous_status.value,
+                    new_value=complaint.status.value,
+                    actor_user_id=actor.user_id,
+                    created_at=now,
+                ))
+                self.event_publisher.publish(ComplaintStatusChangedEvent(
+                    complaint_id=complaint.id,
+                    previous_status=previous_status.value,
+                    new_status=complaint.status.value,
+                    actor_user_id=actor.user_id,
+                    reason=None,
+                    created_at=now,
+                ))
+
             return complaint

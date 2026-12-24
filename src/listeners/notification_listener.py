@@ -22,7 +22,6 @@ class NotificationListener:
         self.agent_repository = agent_repository
         self.user_repository = user_repository
 
-    # ---- recipient lookup (customer/agent userId comes from the profile)
 
     def _customer_user_id(self, complaint):
         customer = self.customer_repository.find_by_id(complaint.customer_id)
@@ -117,7 +116,11 @@ class NotificationListener:
             recipients = [self._customer_user_id(complaint)]
             message = "Support added a response to your complaint."
         else:
-            recipients = [self._agent_user_id(complaint)]
+            agent_user_id = self._agent_user_id(complaint)
+            recipients = (
+                [agent_user_id] if agent_user_id is not None
+                else self._admin_user_ids()
+            )
             message = (
                 f"The customer added a comment to complaint {complaint.id}."
             )

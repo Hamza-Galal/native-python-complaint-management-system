@@ -3,4 +3,4 @@
 
 class InvalidPriorityException(ApplicationException):
     def __init__(self, message="Invalid complaint priority"):
-        super().__init__(message, 400, "Invalid Priority")
+        super().__init__(message, 400, "Bad Request")

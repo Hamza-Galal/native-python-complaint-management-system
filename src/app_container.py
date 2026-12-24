@@ -157,12 +157,7 @@ class AppContainer:
             self.state_lock
         )
 
-        self.comment_service = CommentService(
-            self.comment_repository,
-            self.complaint_repository,
-            self.event_publisher,
-            self.state_lock
-        )
+
 
         self.complaint_query_service = ComplaintQueryService(
             self.complaint_repository,
@@ -196,6 +191,14 @@ class AppContainer:
             self.authorization_service,
             self.event_publisher,
             self.state_lock
+        )
+
+        self.comment_service = CommentService(
+            self.comment_repository,
+            self.complaint_repository,
+            self.event_publisher,
+            self.state_lock,
+            workflow_service=self.complaint_workflow_service
         )
 
         self.resolution_service = ResolutionService(

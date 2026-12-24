@@ -151,23 +151,6 @@ class ResolutionService:
 
             self._persist(complaint, snapshot, previous, actor, now,
                           resolution=resolution)
-            
-            agent_id = complaint.assigned_agent_id
-            if agent_id is not None and self.agent_repository is not None:
-                agent = self.agent_repository.find_by_id(agent_id)
-                if agent is None or not agent.is_active:
-                    complaint.assigned_agent_id = None
-                    self.complaint_repository.update(complaint)
-                    self.history_repository.save(ComplaintHistory(
-                        id=str(uuid.uuid4()),
-                        complaint_id=complaint.id,
-                        change_type=HistoryChangeType.ASSIGNMENT,
-                        previous_value=agent_id,
-                        new_value=None,
-                        actor_user_id=actor.user_id,
-                        created_at=now,
-                    ))
-
             # Only ComplaintResolvedEvent (not also StatusChangedEvent).
             self.event_publisher.publish(ComplaintResolvedEvent(
                 complaint_id=complaint.id,
@@ -228,7 +211,22 @@ class ResolutionService:
             complaint.status = S.REOPENED
             complaint.reopened_at = now
             complaint.updated_at = now
-
+            
+            agent_id = complaint.assigned_agent_id
+            if agent_id is not None and self.agent_repository is not None:
+                agent = self.agent_repository.find_by_id(agent_id)
+                if agent is None or not agent.is_active:
+                    complaint.assigned_agent_id = None
+                    self.complaint_repository.update(complaint)
+                    self.history_repository.save(ComplaintHistory(
+                        id=str(uuid.uuid4()),
+                        complaint_id=complaint.id,
+                        change_type=HistoryChangeType.ASSIGNMENT,
+                        previous_value=agent_id,
+                        new_value=None,
+                        actor_user_id=actor.user_id,
+                        created_at=now,
+                    ))
             self._persist(complaint, snapshot, previous, actor, now,
                           reason=reason)
 

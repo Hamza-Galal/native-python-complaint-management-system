@@ -26,11 +26,13 @@ class CommentService:
         comment_repository,
         complaint_repository,
         event_publisher,
-        lock=None
+        lock=None,
+        workflow_service=None
     ):
         self.comment_repository = comment_repository
         self.complaint_repository = complaint_repository
         self.event_publisher = event_publisher
+        self.workflow_service = workflow_service
         self._lock = lock if lock is not None else threading.RLock()
 
     def _get_complaint(self, complaint_id):
@@ -113,6 +115,18 @@ class CommentService:
                 complaint.updated_at = now
 
                 self.complaint_repository.update(complaint)
+
+            if (
+                request.type == CommentType.PUBLIC
+                and actor.role == UserRole.CUSTOMER
+                and complaint.status == ComplaintStatus.WAITING_FOR_CUSTOMER
+                and complaint.assigned_agent_id is not None
+                and self.workflow_service is not None
+            ):
+                self.workflow_service.apply_transition(
+                    actor, complaint, ComplaintStatus.IN_PROGRESS,
+                    reason="Customer replied"
+                )
 
             event = NewCommentEvent(
                 comment_id=saved_comment.id,

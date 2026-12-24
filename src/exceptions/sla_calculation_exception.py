@@ -3,4 +3,4 @@
 
 class SlaCalculationException(ApplicationException):
     def __init__(self, message="Unable to calculate SLA"):
-        super().__init__(message, 500, "SLA Calculation Error")
+        super().__init__(message, 500, "Internal Server Error")

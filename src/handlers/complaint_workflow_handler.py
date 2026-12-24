@@ -44,12 +44,3 @@ class ComplaintWorkflowHandler:
         return 200, [
             ComplaintHistoryMapper.to_response(r).to_dict() for r in records
         ]
-
-    def update_priority(self, request):
-        actor = self._authenticate(request)
-        complaint = self.workflow_service.change_priority(
-            actor,
-            request["path_params"]["complaintId"],
-            self._body(request).get("priority")
-        )
-        return 200, ComplaintMapper.to_response(complaint).to_dict()

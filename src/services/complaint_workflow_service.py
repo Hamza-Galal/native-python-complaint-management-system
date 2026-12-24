@@ -1,11 +1,7 @@
 import uuid
 import threading
 from datetime import datetime, timezone
-from models.Enums.complaint_priority import ComplaintPriority
-from models.Enums.status_groups import FINAL_STATUSES
 from exceptions.assignment_exception import AssignmentException
-from exceptions.validation_exception import ValidationException
-from exceptions.complaint_already_closed_exception import (ComplaintAlreadyClosedException)
 from models.Enums.user_role import UserRole
 from models.Enums.complaint_status import ComplaintStatus
 from models.Enums.history_change_type import HistoryChangeType
@@ -62,45 +58,7 @@ class ComplaintWorkflowService:
             return self.apply_transition(
                 actor, complaint, target, reason, via_status_endpoint=True
             )
-    def change_priority(self, actor, complaint_id, value):
-        if actor.role == UserRole.CUSTOMER:
-            raise ComplaintAccessDeniedException(
-                "Customers cannot change complaint priority"
-            )
-        try:
-            priority = ComplaintPriority(value)
-        except ValueError:
-            raise ValidationException(
-                "priority must be LOW, MEDIUM, HIGH or URGENT"
-            )
 
-        with self._lock:
-            complaint = self._get_complaint(complaint_id)
-            if not self.authorization_service.can_manage_complaint(
-                actor, complaint
-            ):
-                raise ComplaintAccessDeniedException()
-            if complaint.status in FINAL_STATUSES:
-                raise ComplaintAlreadyClosedException()
-            if complaint.priority == priority:
-                return complaint
-
-            previous = complaint.priority
-            now = datetime.now(timezone.utc)
-            complaint.priority = priority
-            complaint.updated_at = now
-            self.complaint_repository.update(complaint)
-            self.history_repository.save(ComplaintHistory(
-                id=str(uuid.uuid4()),
-                complaint_id=complaint.id,
-                change_type=HistoryChangeType.PRIORITY,
-                previous_value=previous.value,
-                new_value=priority.value,
-                actor_user_id=actor.user_id,
-                created_at=now,
-            ))
-            return complaint
- 
     def apply_transition(self, actor, complaint, target, reason=None,
                          via_status_endpoint=False):
         """Reusable by resolve/reopen/close (Assignment 9).
