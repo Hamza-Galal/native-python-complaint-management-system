@@ -1,7 +1,6 @@
 from dataclasses import dataclass
-from datetime import datetime
 
-from models.Enums.comment_type import CommentType
+
 
 
 @dataclass

@@ -69,9 +69,10 @@ class FeedbackService:
                     f"{complaint.status.value})"
                 )
 
-            if self.feedback_repository.exists_by_complaint_id(complaint.id):
+            latest = self.feedback_repository.find_by_complaint_id(complaint.id)
+            if latest is not None and latest.created_at >= complaint.resolved_at:
                 raise DuplicateFeedbackException()
-
+            
             feedback = self.feedback_repository.save(Feedback(
                 id=str(uuid.uuid4()),
                 complaint_id=complaint.id,

@@ -1,7 +1,7 @@
 import uuid
 import threading
 from datetime import datetime, timezone
-
+from exceptions.assignment_exception import AssignmentException
 from events.audit_event import AuditEvent
 from models.agent import Agent
 from models.Enums.user_role import UserRole
@@ -134,7 +134,9 @@ class AgentService:
                     self.user_repository.update(user)
                 event_type = "AGENT_REACTIVATED"
             else:
-               
+                assigned = self.complaint_repository.find_by_assigned_agent_id(agent.id)
+                if any(c.status in ACTIVE_STATUSES for c in assigned):
+                    raise AssignmentException("Reassign this agent's active complaints first")               
                 self.agent_repository.deactivate(agent.id)
                 if user is not None:
                     self.user_repository.deactivate(user.id)

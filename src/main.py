@@ -174,6 +174,7 @@ def main():
 
     router.register("PATCH", "/api/complaints/<complaintId>/status", workflow_handler.update_status)
     router.register("GET", "/api/complaints/<complaintId>/history", workflow_handler.get_history)
+    router.register("PATCH", "/api/complaints/<complaintId>/priority", workflow_handler.update_priority)
 
     # Resolution and feedback endpoints
     resolution_handler = ResolutionHandler(

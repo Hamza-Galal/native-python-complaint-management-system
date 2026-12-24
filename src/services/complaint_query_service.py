@@ -6,13 +6,11 @@ from exceptions.complaint_not_found_exception import ComplaintNotFoundException
 from exceptions.complaint_access_denied_exception import ComplaintAccessDeniedException
 from exceptions.customer_not_found_exception import CustomerNotFoundException
 from exceptions.agent_not_found_exception import AgentNotFoundException
-from exceptions.invalid_search_parameter_exception import InvalidSearchParameterException
 from models.Enums.user_role import UserRole
 from models.Enums.complaint_priority import ComplaintPriority
 from models.Enums.complaint_status import ComplaintStatus
 from validators.complaint_search_validator import ComplaintSearchValidator
 from validators.pagination_validator import PaginationValidator
-from services.authorization_service import AuthorizationService
 
 
 class ComplaintQueryService:

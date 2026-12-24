@@ -20,10 +20,12 @@ class JSONUtils:
             return None
 
         try:
-            return json.loads(json_data)
-        except (json.JSONDecodeError, RecursionError) as exception:
+            data = json.loads(json_data)
+            json.dumps(data, ensure_ascii=False).encode("utf-8")
+            return data
+        except (ValueError, RecursionError) as exception:
             raise InvalidJsonException() from exception
-
+        
     @staticmethod
     def parse_request_body(body):
         if not body:

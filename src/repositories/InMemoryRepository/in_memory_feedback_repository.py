@@ -21,10 +21,9 @@ class InMemoryFeedbackRepository(FeedbackRepository):
 
     def find_by_complaint_id(self, complaint_id: str) -> Feedback | None:
         with self._lock:
-            for feedback in self.feedbacks.values():
-                if feedback.complaint_id == complaint_id:
-                    return feedback
-            return None
+            found = [f for f in self.feedbacks.values()
+                     if f.complaint_id == complaint_id]
+            return max(found, key=lambda f: f.created_at, default=None)
 
     def exists_by_complaint_id(self, complaint_id: str) -> bool:
         return self.find_by_complaint_id(complaint_id) is not None

@@ -3,7 +3,6 @@ from handlers.customer_handler import CustomerHandler
 from mappers.customer_mapper import CustomerMapper
 from exceptions.application_exception import ApplicationException
 from exceptions.invalid_credentials_exception import InvalidCredentialsException
-from exceptions.invalid_token_exception import InvalidTokenException
 
 app = AppContainer()
 auth = app.authentication_service

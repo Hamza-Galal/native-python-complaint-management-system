@@ -1,7 +1,7 @@
 import uuid
 import threading
 from datetime import datetime, timedelta, timezone
-
+from exceptions.assignment_exception import AssignmentException
 from models.Enums.user_role import UserRole
 from models.Enums.complaint_status import ComplaintStatus
 from models.Enums.history_change_type import HistoryChangeType
@@ -38,15 +38,15 @@ class ResolutionService:
 
     def __init__(self, complaint_repository, resolution_repository,
                  history_repository, authorization_service,
-                 event_publisher, lock=None):
+                 event_publisher, lock=None , agent_repository=None):
         self.complaint_repository = complaint_repository
         self.resolution_repository = resolution_repository
         self.history_repository = history_repository
         self.authorization_service = authorization_service
         self.event_publisher = event_publisher
+        self.agent_repository = agent_repository
         self._lock = lock if lock is not None else threading.RLock()
 
-    # ------------------------------------------------------------ helpers
     def _get_complaint(self, complaint_id):
         complaint = self.complaint_repository.find_by_id(complaint_id)
         if complaint is None:
@@ -104,7 +104,6 @@ class ResolutionService:
             resolved_at = resolved_at.replace(tzinfo=timezone.utc)
         return resolved_at
 
-    # ------------------------------------------- POST /complaints/{id}/resolve
     def resolve(self, actor, complaint_id, request):
         # Customers never resolve (checked first so they can't probe ids).
         if actor.role == UserRole.CUSTOMER:
@@ -130,7 +129,8 @@ class ResolutionService:
                     "A complaint can be resolved only when it is "
                     f"IN_PROGRESS (current status: {complaint.status.value})"
                 )
-
+            if complaint.assigned_agent_id is None:
+                raise AssignmentException("Assign an agent before resolving")
             previous = complaint.status
             snapshot = self._snapshot(complaint)
             now = datetime.now(timezone.utc)
@@ -151,6 +151,22 @@ class ResolutionService:
 
             self._persist(complaint, snapshot, previous, actor, now,
                           resolution=resolution)
+            
+            agent_id = complaint.assigned_agent_id
+            if agent_id is not None and self.agent_repository is not None:
+                agent = self.agent_repository.find_by_id(agent_id)
+                if agent is None or not agent.is_active:
+                    complaint.assigned_agent_id = None
+                    self.complaint_repository.update(complaint)
+                    self.history_repository.save(ComplaintHistory(
+                        id=str(uuid.uuid4()),
+                        complaint_id=complaint.id,
+                        change_type=HistoryChangeType.ASSIGNMENT,
+                        previous_value=agent_id,
+                        new_value=None,
+                        actor_user_id=actor.user_id,
+                        created_at=now,
+                    ))
 
             # Only ComplaintResolvedEvent (not also StatusChangedEvent).
             self.event_publisher.publish(ComplaintResolvedEvent(
@@ -161,7 +177,6 @@ class ResolutionService:
             ))
             return complaint
 
-    # -------------------------------------------- POST /complaints/{id}/reopen
     def reopen(self, actor, complaint_id, request):
         # Agents can never reopen; only ADMIN or the owning customer.
         if actor.role == UserRole.AGENT:

@@ -204,7 +204,8 @@ class AppContainer:
             self.history_repository,
             self.authorization_service,
             self.event_publisher,
-            self.state_lock
+            self.state_lock,
+            agent_repository=self.agent_repository
         )
 
         self.feedback_service = FeedbackService(
