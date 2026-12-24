@@ -100,11 +100,11 @@ class AppContainer:
         )
 
         self.authentication_service = AuthenticationService(
-            self.user_repository,
-            self.token_repository,
-            self.customer_profile_creator,
-            self.audit_event_repository
-        )
+    user_repository=self.user_repository,
+    token_repository=self.token_repository,
+    customer_profile_creator=self.customer_service.create,
+    customer_profile_deleter=self.customer_repository.delete
+)
 
         self.authorization_service = AuthorizationService()
 

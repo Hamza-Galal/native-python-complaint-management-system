@@ -1,4 +1,3 @@
-
 import hashlib
 import hmac
 import secrets
@@ -23,6 +22,8 @@ from exceptions.invalid_credentials_exception import InvalidCredentialsException
 from exceptions.invalid_token_exception import InvalidTokenException
 
 from events.audit_event import AuditEvent
+
+
 class AuthenticationService:
 
     HASH_ALGORITHM = "sha256"
@@ -38,15 +39,19 @@ class AuthenticationService:
         user_repository: UserRepository,
         token_repository: TokenRepository,
         customer_profile_creator=None,
-        audit_event_repository=None
+        audit_event_repository=None,
+        customer_profile_deleter=None
     ):
         self.user_repository = user_repository
         self.token_repository = token_repository
         self.customer_profile_creator = customer_profile_creator
+        self.customer_profile_deleter = customer_profile_deleter
         self.audit_event_repository = audit_event_repository
-        self._create_lock = threading.Lock()
-        self._dummy_hash, self._dummy_salt = self.hash_password("dummy-password")
 
+        self._create_lock = threading.Lock()
+        self._dummy_hash, self._dummy_salt = self.hash_password(
+            "dummy-password"
+        )
 
     def publish_audit_event(
         self,
@@ -66,6 +71,7 @@ class AuthenticationService:
         )
 
         self.audit_event_repository.save(event)
+
     @staticmethod
     def hash_password(password: str) -> tuple[bytes, bytes]:
         salt = secrets.token_bytes(AuthenticationService.SALT_LENGTH)
@@ -80,7 +86,12 @@ class AuthenticationService:
         return password_hash, salt
 
     @staticmethod
-    def verify_password(password: str, password_hash: bytes, salt: bytes) -> bool:
+    def verify_password(
+        password: str,
+        password_hash: bytes,
+        salt: bytes
+    ) -> bool:
+
         new_hash = hashlib.pbkdf2_hmac(
             AuthenticationService.HASH_ALGORITHM,
             password.encode("utf-8"),
@@ -147,16 +158,31 @@ class AuthenticationService:
 
     def register(self, name: str, email: str, password: str) -> User:
 
-        user = self.create_user(name, email, password, UserRole.CUSTOMER)
+        user = self.create_user(
+            name,
+            email,
+            password,
+            UserRole.CUSTOMER
+        )
+
+        customer_profile = None
 
         try:
             if self.customer_profile_creator is not None:
                 customer_profile = self.customer_profile_creator(user)
 
                 user.customer_id = customer_profile.id
-                self.user_repository.update(user)
+
+                if self.user_repository.update(user) is None:
+                    raise RuntimeError(
+                        "Failed to update customer user"
+                    )
 
         except Exception:
+            if customer_profile is not None:
+                if self.customer_profile_deleter is not None:
+                    self.customer_profile_deleter(customer_profile.id)
+
             self.user_repository.delete(user.id)
             raise
 
@@ -170,12 +196,10 @@ class AuthenticationService:
         )
 
         return user
-    
 
     def login(self, email: str, password: str) -> LoginResponse:
 
         email = email.strip().lower()
-
 
         user = self.user_repository.find_by_email(email)
 
@@ -183,12 +207,16 @@ class AuthenticationService:
             valid = False
         elif user is None:
             self.verify_password(
-                password, self._dummy_hash, self._dummy_salt
+                password,
+                self._dummy_hash,
+                self._dummy_salt
             )
             valid = False
         else:
             valid = self.verify_password(
-                password, user.password_hash, user.salt
+                password,
+                user.password_hash,
+                user.salt
             )
 
         if user is None or not user.is_active or not valid:
@@ -199,9 +227,10 @@ class AuthenticationService:
             )
             raise InvalidCredentialsException()
 
+        self.token_repository.delete_expired(
+            datetime.now(timezone.utc)
+        )
 
-        self.token_repository.delete_expired(datetime.now(timezone.utc))
-        
         token = secrets.token_urlsafe(32)
 
         created_at = datetime.now(timezone.utc)
@@ -220,13 +249,14 @@ class AuthenticationService:
         self.token_repository.save(auth_token)
 
         authenticated_user = AuthenticatedUser(
-           user_id=user.id,
-           name=user.name,
-           email=user.email,
-           role=user.role,
-           customer_id=user.customer_id,
-           agent_id=user.agent_id
+            user_id=user.id,
+            name=user.name,
+            email=user.email,
+            role=user.role,
+            customer_id=user.customer_id,
+            agent_id=user.agent_id
         )
+
         self.publish_audit_event(
             event_type="USER_LOGGED_IN",
             user_id=user.id,
@@ -235,13 +265,14 @@ class AuthenticationService:
                 "role": user.role.value
             }
         )
+
         return LoginResponse(
             token=token,
             token_type="Bearer",
             expires_at=expires_at,
             user=authenticated_user
         )
-    
+
     def validate_token(self, token: str) -> AuthenticatedUser:
 
         auth_token = self.token_repository.find_by_token(token)
@@ -260,13 +291,14 @@ class AuthenticationService:
             raise InvalidTokenException()
 
         return AuthenticatedUser(
-           user_id=user.id,
-           name=user.name,
-           email=user.email,
-           role=user.role,
-           customer_id=user.customer_id,
-           agent_id=user.agent_id
+            user_id=user.id,
+            name=user.name,
+            email=user.email,
+            role=user.role,
+            customer_id=user.customer_id,
+            agent_id=user.agent_id
         )
+
     def logout(self, token: str) -> None:
 
         authenticated_user = self.validate_token(token)
@@ -291,4 +323,4 @@ class AuthenticationService:
 
         self.token_repository.delete_all_by_user_id(user_id)
 
-        return user   
+        return user

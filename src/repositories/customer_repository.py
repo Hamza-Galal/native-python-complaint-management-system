@@ -28,3 +28,7 @@ class CustomerRepository(ABC):
     @abstractmethod
     def deactivate(self, customer_id: str) -> Customer | None:
         pass
+
+    @abstractmethod
+    def delete(self, customer_id: str) -> None:
+        pass

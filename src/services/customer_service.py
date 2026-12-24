@@ -21,7 +21,7 @@ class CustomerService:
         user_repository,
         token_repository,
         audit_event_repository=None,
-        lock = None
+        lock=None
     ):
         self.customer_repository = customer_repository
         self.user_repository = user_repository
@@ -32,6 +32,7 @@ class CustomerService:
     def _audit(self, event_type, user_id, details):
         if self.audit_event_repository is None:
             return
+
         self.audit_event_repository.save(AuditEvent(
             event_type=event_type,
             user_id=user_id,
@@ -46,22 +47,27 @@ class CustomerService:
             name=user.name,
             email=user.email,
         )
+
         return self.customer_repository.save(customer)
 
     def _get_accessible(self, actor, customer_id) -> Customer:
         customer = self.customer_repository.find_by_id(customer_id)
+
         if customer is None:
             raise CustomerNotFoundException()
 
         if actor.role == UserRole.ADMIN:
             return customer
+
         if actor.role == UserRole.CUSTOMER and actor.customer_id == customer.id:
             return customer
+
         raise CustomerAccessDeniedException()
 
     def get_all(self, actor) -> list[Customer]:
         if actor.role != UserRole.ADMIN:
             raise ForbiddenException()
+
         return self.customer_repository.find_all()
 
     def get_by_id(self, actor, customer_id) -> Customer:
@@ -70,22 +76,59 @@ class CustomerService:
     def update(self, actor, customer_id, request) -> Customer:
         with self._lock:
             customer = self._get_accessible(actor, customer_id)
+
             name, phone, address = CustomerValidator.validate_update(request)
 
-            customer.name = name
-            customer.phone = phone
-            customer.address = address
-            customer.updated_at = datetime.now(timezone.utc)
-            self.customer_repository.update(customer)
-
             user = self.user_repository.find_by_id(customer.user_id)
-            if user is not None:
+
+            if user is None:
+                raise RuntimeError(
+                    "Cannot update customer: linked user was not found"
+                )
+
+            # Save original values for rollback.
+            old_customer_name = customer.name
+            old_customer_phone = customer.phone
+            old_customer_address = customer.address
+            old_customer_updated_at = customer.updated_at
+            old_user_name = user.name
+
+            try:
+                # Update customer profile.
+                customer.name = name
+                customer.phone = phone
+                customer.address = address
+                customer.updated_at = datetime.now(timezone.utc)
+
+                if self.customer_repository.update(customer) is None:
+                    raise RuntimeError("Failed to update customer profile")
+
+                # Update linked user profile.
                 user.name = name
+
+                if self.user_repository.update(user) is None:
+                    raise RuntimeError("Failed to update user profile")
+
+            except Exception:
+                # Restore customer profile.
+                customer.name = old_customer_name
+                customer.phone = old_customer_phone
+                customer.address = old_customer_address
+                customer.updated_at = old_customer_updated_at
+
+                # Restore user profile.
+                user.name = old_user_name
+
+                # Persist rollback.
+                self.customer_repository.update(customer)
                 self.user_repository.update(user)
+
+                raise
 
         self._audit("CUSTOMER_UPDATED", actor.user_id, {
             "customerId": customer.id
         })
+
         return customer
 
     def set_status(self, actor, customer_id, active) -> Customer:
@@ -99,12 +142,14 @@ class CustomerService:
 
         with self._lock:
             customer = self.customer_repository.find_by_id(customer_id)
+
             if customer is None:
                 raise CustomerNotFoundException()
 
             if active == customer.is_active:
                 if not active:
                     raise CustomerAlreadyInactiveException()
+
                 return customer
 
             user = self.user_repository.find_by_id(customer.user_id)
@@ -112,17 +157,26 @@ class CustomerService:
             if active:
                 customer.is_active = True
                 customer.updated_at = datetime.now(timezone.utc)
+
                 self.customer_repository.update(customer)
+
                 if user is not None:
                     user.is_active = True
                     self.user_repository.update(user)
+
                 event_type = "CUSTOMER_REACTIVATED"
+
             else:
                 self.customer_repository.deactivate(customer.id)
+
                 if user is not None:
                     self.user_repository.deactivate(user.id)
                     self.token_repository.delete_all_by_user_id(user.id)
+
                 event_type = "CUSTOMER_DEACTIVATED"
 
-        self._audit(event_type, actor.user_id, {"customerId": customer.id})
+        self._audit(event_type, actor.user_id, {
+            "customerId": customer.id
+        })
+
         return customer

@@ -46,3 +46,7 @@ class InMemoryCustomerRepository(CustomerRepository):
             customer.is_active = False
             customer.updated_at = datetime.now(timezone.utc)
             return self.update(customer)
+
+    def delete(self, customer_id: str) -> None:
+        with self._lock:
+            self.customers.pop(customer_id, None)
