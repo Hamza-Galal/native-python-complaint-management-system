@@ -141,7 +141,11 @@ class ReportService:
         assigned = self.complaint_repository.find_by_assigned_agent_id(
             agent.id
         )
-        resolved = [c for c in assigned if c.resolved_at is not None]
+        resolved = [
+        c for c in assigned
+        if c.resolved_at is not None
+        and c.status in (ComplaintStatus.RESOLVED, ComplaintStatus.CLOSED)
+            ]
 
         hours = [
             (c.resolved_at - c.created_at).total_seconds() / 3600

@@ -69,8 +69,11 @@ class NotificationListener:
         complaint = self._complaint(event.complaint_id)
         if complaint is None:
             return
+        customer_user_id = self._customer_user_id(complaint)
+        if customer_user_id == event.actor_user_id:
+            return
         self._notify(
-            [self._customer_user_id(complaint)],
+            [customer_user_id],
             NotificationType.STATUS_CHANGED,
             f"Your complaint status changed from {event.previous_status} "
             f"to {event.new_status}.",

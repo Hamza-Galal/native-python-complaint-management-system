@@ -24,6 +24,7 @@ from exceptions.reopening_not_allowed_exception import (
     ReopeningNotAllowedException
 )
 from exceptions.status_update_exception import StatusUpdateException
+from events.complaint_unassigned_event import ComplaintUnassignedEvent
 from validators.resolution_validator import ResolutionValidator
 from validators.status_transition_validator import StatusTransitionValidator
 
@@ -213,22 +214,36 @@ class ResolutionService:
             complaint.updated_at = now
             
             agent_id = complaint.assigned_agent_id
+            remove_agent = False
             if agent_id is not None and self.agent_repository is not None:
                 agent = self.agent_repository.find_by_id(agent_id)
-                if agent is None or not agent.is_active:
-                    complaint.assigned_agent_id = None
-                    self.complaint_repository.update(complaint)
-                    self.history_repository.save(ComplaintHistory(
-                        id=str(uuid.uuid4()),
-                        complaint_id=complaint.id,
-                        change_type=HistoryChangeType.ASSIGNMENT,
-                        previous_value=agent_id,
-                        new_value=None,
-                        actor_user_id=actor.user_id,
-                        created_at=now,
-                    ))
-            self._persist(complaint, snapshot, previous, actor, now,
-                          reason=reason)
+                remove_agent = agent is None or not agent.is_active
+            if remove_agent:
+                complaint.assigned_agent_id = None
+
+            try:
+                self._persist(complaint, snapshot, previous, actor, now,
+                              reason=reason)
+            except Exception:
+                complaint.assigned_agent_id = agent_id
+                raise
+
+            if remove_agent:
+                self.history_repository.save(ComplaintHistory(
+                    id=str(uuid.uuid4()),
+                    complaint_id=complaint.id,
+                    change_type=HistoryChangeType.ASSIGNMENT,
+                    previous_value=agent_id,
+                    new_value=None,
+                    actor_user_id=actor.user_id,
+                    created_at=now,
+                ))
+                self.event_publisher.publish(ComplaintUnassignedEvent(
+                    complaint_id=complaint.id,
+                    previous_agent_id=agent_id,
+                    actor_user_id=actor.user_id,
+                    created_at=now,
+                ))
 
             # Only ComplaintReopenedEvent (not also StatusChangedEvent).
             self.event_publisher.publish(ComplaintReopenedEvent(

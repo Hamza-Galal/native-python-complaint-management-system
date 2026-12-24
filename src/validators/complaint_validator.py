@@ -28,3 +28,4 @@ class ComplaintValidator:
             raise InvalidComplaintDataException(
                 "Category ID is required and must be a string."
             )
+        request.category_id = request.category_id.strip()
