@@ -15,7 +15,7 @@ from repositories.InMemoryRepository.in_memory_escalation_repository import InMe
 from repositories.InMemoryRepository.in_memory_resolution_repository import InMemoryResolutionRepository
 from repositories.InMemoryRepository.in_memory_feedback_repository import InMemoryFeedbackRepository
 from repositories.InMemoryRepository.in_memory_comment_repository import InMemoryCommentRepository
-
+from services.report_service import ReportService
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
 from services.customer_service import CustomerService
@@ -214,7 +214,13 @@ class AppContainer:
             self.audit_event_repository,
             self.state_lock
         )
-
+        self.report_service = ReportService(
+            self.complaint_repository,
+            self.feedback_repository,
+            self.agent_repository,
+            self.category_repository,
+            self.state_lock
+        )    
         self._wire_audit_and_notifications()
 
     def _wire_audit_and_notifications(self):

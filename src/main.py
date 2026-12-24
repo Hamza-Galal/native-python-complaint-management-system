@@ -15,7 +15,7 @@ from handlers.resolution_handler import ResolutionHandler
 from handlers.feedback_handler import FeedbackHandler
 from handlers.comment_handler import CommentHandler
 from handlers.priority_sla_handler import PrioritySlaHandler
-
+from handlers.report_handler import ReportHandler
 from app_container import AppContainer
 
 from exceptions.internal_server_exception import InternalServerException
@@ -216,7 +216,17 @@ def main():
         "/api/notifications/<notificationId>/read",
         notification_handler.mark_read
     )
+    report_handler = ReportHandler(
+        app_container.authentication_service,
+        app_container.report_service
+    )
 
+    router.register("GET", "/api/reports/summary", report_handler.get_summary)
+    router.register("GET", "/api/reports/by-priority", report_handler.get_by_priority)
+    router.register("GET", "/api/reports/by-category", report_handler.get_by_category)
+    router.register("GET", "/api/reports/agent-performance", report_handler.get_agent_performance)
+    router.register("GET", "/api/reports/date-range", report_handler.get_by_date_range)
+    
     server_manager = HTTPServerManager(
         router,
         host="localhost",
