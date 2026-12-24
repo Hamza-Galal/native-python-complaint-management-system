@@ -56,15 +56,26 @@ class ResolutionService:
 
     @staticmethod
     def _snapshot(complaint):
-        return (complaint.status, complaint.updated_at,
-                complaint.first_response_at, complaint.resolved_at,
-                complaint.reopened_at, complaint.closed_at)
-
+        return (
+        complaint.status,
+        complaint.updated_at,
+        complaint.first_response_at,
+        complaint.resolved_at,
+        complaint.reopened_at,
+        complaint.closed_at,
+        complaint.assigned_agent_id
+        )
     @staticmethod
     def _restore(complaint, snapshot):
-        (complaint.status, complaint.updated_at, complaint.first_response_at,
-         complaint.resolved_at, complaint.reopened_at,
-         complaint.closed_at) = snapshot
+        (
+        complaint.status,
+        complaint.updated_at,
+        complaint.first_response_at,
+        complaint.resolved_at,
+        complaint.reopened_at,
+        complaint.closed_at,
+        complaint.assigned_agent_id
+        ) = snapshot
 
     def _persist(self, complaint, snapshot, previous, actor, now,
                  reason=None, resolution=None):
@@ -221,23 +232,45 @@ class ResolutionService:
             if remove_agent:
                 complaint.assigned_agent_id = None
 
+            # Save the current history state for rollback.
+            history_snapshot = list(self.history_repository.records)
+
             try:
-                self._persist(complaint, snapshot, previous, actor, now,
-                              reason=reason)
+                # Persist complaint and status history.
+                self._persist(
+                    complaint,
+                    snapshot,
+                    previous,
+                    actor,
+                    now,
+                    reason=reason
+                )
+
+                # Persist assignment history in the same operation.
+                if remove_agent:
+                    self.history_repository.save(ComplaintHistory(
+                        id=str(uuid.uuid4()),
+                        complaint_id=complaint.id,
+                        change_type=HistoryChangeType.ASSIGNMENT,
+                        previous_value=agent_id,
+                        new_value=None,
+                        actor_user_id=actor.user_id,
+                        created_at=now,
+                    ))
+
             except Exception:
-                complaint.assigned_agent_id = agent_id
+                # Restore the original complaint state.
+                self._restore(complaint, snapshot)
+
+                self.complaint_repository.update(complaint)
+
+                # Remove any partially saved history.
+                self.history_repository.records[:] = history_snapshot
+
                 raise
 
+            # Publish events only after successful persistence.
             if remove_agent:
-                self.history_repository.save(ComplaintHistory(
-                    id=str(uuid.uuid4()),
-                    complaint_id=complaint.id,
-                    change_type=HistoryChangeType.ASSIGNMENT,
-                    previous_value=agent_id,
-                    new_value=None,
-                    actor_user_id=actor.user_id,
-                    created_at=now,
-                ))
                 self.event_publisher.publish(ComplaintUnassignedEvent(
                     complaint_id=complaint.id,
                     previous_agent_id=agent_id,

@@ -102,32 +102,84 @@ class CommentService:
                 created_at=now
             )
 
-            saved_comment = self.comment_repository.save(
-                comment
+            # Save repository states for rollback.
+            comments_snapshot = dict(
+                self.comment_repository.comments
             )
 
-            if (
-                request.type == CommentType.PUBLIC
-                and actor.role in (UserRole.AGENT, UserRole.ADMIN)
-                and complaint.first_response_at is None
-            ):
-                complaint.first_response_at = now
-                complaint.updated_at = now
+            history_snapshot = None
+            if self.workflow_service is not None:
+                history_snapshot = list(
+                    self.workflow_service.history_repository.records
+                )
+
+            complaint_snapshot = (
+                complaint.status,
+                complaint.updated_at,
+                complaint.first_response_at
+            )
+
+            try:
+                # Save the comment.
+                saved_comment = self.comment_repository.save(
+                    comment
+                )
+
+                # Record the first public response.
+                if (
+                    request.type == CommentType.PUBLIC
+                    and actor.role in (UserRole.AGENT, UserRole.ADMIN)
+                    and complaint.first_response_at is None
+                ):
+                    complaint.first_response_at = now
+                    complaint.updated_at = now
+
+                    self.complaint_repository.update(complaint)
+
+                # Handle customer replies.
+                elif (
+                    request.type == CommentType.PUBLIC
+                    and actor.role == UserRole.CUSTOMER
+                    and complaint.status == ComplaintStatus.WAITING_FOR_CUSTOMER
+                    and complaint.assigned_agent_id is not None
+                    and self.workflow_service is not None
+                ):
+                    self.workflow_service.apply_transition(
+                        actor,
+                        complaint,
+                        ComplaintStatus.IN_PROGRESS,
+                        reason="Customer replied"
+                    )
+
+                else:
+                    complaint.updated_at = now
+                    self.complaint_repository.update(complaint)
+
+            except Exception:
+                # Restore complaint state.
+                (
+                    complaint.status,
+                    complaint.updated_at,
+                    complaint.first_response_at
+                ) = complaint_snapshot
 
                 self.complaint_repository.update(complaint)
 
-            if (
-                request.type == CommentType.PUBLIC
-                and actor.role == UserRole.CUSTOMER
-                and complaint.status == ComplaintStatus.WAITING_FOR_CUSTOMER
-                and complaint.assigned_agent_id is not None
-                and self.workflow_service is not None
-            ):
-                self.workflow_service.apply_transition(
-                    actor, complaint, ComplaintStatus.IN_PROGRESS,
-                    reason="Customer replied"
+                # Remove the partially saved comment.
+                self.comment_repository.comments.clear()
+                self.comment_repository.comments.update(
+                    comments_snapshot
                 )
 
+                # Restore status history.
+                if history_snapshot is not None:
+                    self.workflow_service.history_repository.records[:] = (
+                        history_snapshot
+                    )
+
+                raise
+
+            # Publish the new comment event after successful persistence.
             event = NewCommentEvent(
                 comment_id=saved_comment.id,
                 complaint_id=complaint.id,
@@ -139,7 +191,6 @@ class CommentService:
             self.event_publisher.publish(event)
 
             return saved_comment
-
     def get_by_complaint_id(self, actor, complaint_id):
 
         complaint = self._get_complaint(complaint_id)
