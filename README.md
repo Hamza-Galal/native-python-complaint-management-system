@@ -1,6 +1,6 @@
 # Complaint Management System
 
-A desktop complaint management application: a native Python REST backend and a CustomTkinter GUI that talks to it over HTTP.
+A desktop complaint management application: a native Python REST backend that uses SQLite storage (with in-memory implementations also included), and a CustomTkinter GUI that talks to it over HTTP.
 
 ## Features
 
@@ -16,7 +16,7 @@ All permissions and workflow rules are enforced by the backend.
 ## Requirements
 
 - Python 3.10+
-- Backend: standard library only
+- Backend: standard library only (including `sqlite3`)
 - GUI: `customtkinter`, `requests`, `pillow` (see `gui/requirements.txt`)
 - Linux only: `sudo apt install python3-tk python3-venv curl`
 
@@ -51,6 +51,26 @@ python run.py
 CMS_ADMIN_PASSWORD=YourStrongPassword123 python3 run.py
 ```
 
+## Storage
+
+The services depend on repository interfaces, so the storage method can be swapped. The project includes two implementations:
+
+| Method | Location in `src/repositories/` | Data after restart | Status |
+|---|---|---|---|
+| **SQLite** | `sqlite_repositories.py`, `sqlite_complaint_repositories.py` | Kept | Used by default |
+| **In-memory** | `InMemoryRepository/` | Lost | Included as an alternative |
+
+To use the in-memory method, change the repository imports and constructors in `src/app_container.py` from the `Sqlite...` classes to the matching `InMemory...` classes. There is no runtime switch.
+
+## Database
+
+In SQLite mode, data is saved in `complaints.db` (SQLite) in the project root. The backend creates it from `database.sql` on startup, so there is nothing to set up.
+
+- **Reset all data:** stop the app, delete `complaints.db`, then start again.
+- **Schema changes:** `database.sql` only creates missing tables. After changing an existing table, reset the database.
+- **Admin password:** `CMS_ADMIN_PASSWORD` applies only when the admin is first created. To change it later, reset the database.
+- Add `complaints.db` to `.gitignore`, since it contains user data.
+
 ## Manual start
 
 Create the environment once:
@@ -79,7 +99,10 @@ Health check: <http://localhost:8880/api/health>
 │   ├── routing/ servers/ HTTP layer
 │   ├── handlers/         Request handlers
 │   ├── services/         Business logic
-│   ├── repositories/     In-memory storage
+│   ├── repositories/     Repository interfaces
+│   │   ├── InMemoryRepository/               In-memory implementations
+│   │   ├── sqlite_repositories.py            Accounts and categories
+│   │   └── sqlite_complaint_repositories.py  Complaints and related records
 │   ├── models/ dtos/ mappers/ validators/
 │   ├── events/ listeners/ exceptions/
 │   └── tests/            Backend tests
@@ -91,6 +114,7 @@ Health check: <http://localhost:8880/api/health>
 │   ├── views/ components/ assets/
 │   └── tests/            GUI tests
 ├── Postman Collection/   API collection
+├── database.sql          SQLite schema and default data
 ├── run.py                Cross-platform launcher
 └── run.sh                Linux launcher
 ```
@@ -108,7 +132,7 @@ Health check: <http://localhost:8880/api/health>
 
 ## Tests
 
-Start the backend first.
+Start the backend first. Tests that create `AppContainer` write to `complaints.db`, so back it up first. Some may fail on repeated runs because earlier data is still there.
 
 ```bash
 # Backend tests (Linux)
@@ -127,7 +151,7 @@ The backend runs on `localhost:8880` (set in `src/main.py`). If you change it, u
 
 ## Known limitations
 
-- Data is stored in memory and is lost when the backend restarts.
+- SQLite suits local, single-server use.
+- Operations that write several records are not wrapped in one database transaction.
 - No delete endpoints.
 - The interface is English only, with a dark theme.
-
