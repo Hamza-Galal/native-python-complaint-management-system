@@ -152,13 +152,14 @@ class LoginView(ctk.CTkFrame):
             pass
 
     def _toggle_password(self):
-        if self.password_entry.cget("show") == "*":
-            self.password_entry.configure(show="")
-            self.toggle_button.configure(text=  "Hide" )
-        else:
-            self.password_entry.configure(show="*")
-            self.toggle_button.configure(text=  "Show" )
-
+        self._password_visible = not getattr(self, "_password_visible", False)
+        mask = "" if self._password_visible else "*"
+        # Set the underlying Tk entry directly
+        self.password_entry._entry.configure(show=mask)
+        self.toggle_button.configure(
+            text="Hide" if self._password_visible else "Show")
+        self.password_entry.focus_set()
+        
     def set_error(self, message):
         self.error_label.configure(text=message or "")
 

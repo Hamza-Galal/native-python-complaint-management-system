@@ -1,20 +1,16 @@
-
 import os
 import uuid
 import threading
 
-from repositories.InMemoryRepository.in_memory_user_repository import InMemoryUserRepository
-from repositories.InMemoryRepository.in_memory_token_repository import InMemoryTokenRepository
-from repositories.InMemoryRepository.in_memory_category_repository import InMemoryCategoryRepository
-from repositories.InMemoryRepository.in_memory_audit_event_repository import InMemoryAuditEventRepository
-from repositories.InMemoryRepository.in_memory_customer_repository import InMemoryCustomerRepository
-from repositories.InMemoryRepository.in_memory_complaint_repository import InMemoryComplaintRepository
-from repositories.InMemoryRepository.in_memory_agent_repository import InMemoryAgentRepository
-from repositories.InMemoryRepository.in_memory_complaint_history_repository import InMemoryComplaintHistoryRepository
-from repositories.InMemoryRepository.in_memory_escalation_repository import InMemoryEscalationRepository
-from repositories.InMemoryRepository.in_memory_resolution_repository import InMemoryResolutionRepository
-from repositories.InMemoryRepository.in_memory_feedback_repository import InMemoryFeedbackRepository
-from repositories.InMemoryRepository.in_memory_comment_repository import InMemoryCommentRepository
+from repositories.sqlite_repositories import (
+    init_db, SqliteUserRepository, SqliteTokenRepository,
+    SqliteCustomerRepository, SqliteAgentRepository, SqliteCategoryRepository)
+from repositories.sqlite_complaint_repositories import (
+    SqliteComplaintRepository, SqliteCommentRepository, SqliteHistoryRepository,
+    SqliteEscalationRepository, SqliteResolutionRepository,
+    SqliteFeedbackRepository, SqliteAuditLogRepository,
+    SqliteNotificationRepository, SqliteAuditEventRepository)
+
 from services.report_service import ReportService
 from services.authentication_service import AuthenticationService
 from services.authorization_service import AuthorizationService
@@ -34,9 +30,6 @@ from services.escalation_service import EscalationService
 from services.audit_log_service import AuditLogService
 from services.notification_service import NotificationService
 
-from repositories.InMemoryRepository.in_memory_audit_log_repository import InMemoryAuditLogRepository
-from repositories.InMemoryRepository.in_memory_notification_repository import InMemoryNotificationRepository
-
 from listeners.audit_log_listener import AuditLogListener
 from listeners.notification_listener import NotificationListener
 
@@ -51,7 +44,6 @@ from events.new_comment_event import NewCommentEvent
 from events.complaint_priority_changed_event import ComplaintPriorityChangedEvent
 from events.complaint_escalated_event import ComplaintEscalatedEvent
 from events.publishing_audit_event_repository import PublishingAuditEventRepository
-
 from events.event_publisher import EventPublisher
 
 from models.complaint_category import ComplaintCategory
@@ -75,17 +67,19 @@ class AppContainer:
     ]
 
     def __init__(self):
+        init_db()
 
-        self.user_repository = InMemoryUserRepository()
-        self.token_repository = InMemoryTokenRepository()
+        self.user_repository = SqliteUserRepository()
+        self.token_repository = SqliteTokenRepository()
         self.event_publisher = EventPublisher()
-        # AuditEvents are stored as before and also reach the listeners.
+
+        # AuditEvents are stored and also reach the listeners.
         self.audit_event_repository = PublishingAuditEventRepository(
-            InMemoryAuditEventRepository(),
+            SqliteAuditEventRepository(),
             self.event_publisher
         )
         self.state_lock = threading.RLock()
-        self.customer_repository = InMemoryCustomerRepository()
+        self.customer_repository = SqliteCustomerRepository()
 
         self.customer_service = CustomerService(
             self.customer_repository,
@@ -100,16 +94,16 @@ class AppContainer:
         )
 
         self.authentication_service = AuthenticationService(
-    user_repository=self.user_repository,
-    token_repository=self.token_repository,
-    customer_profile_creator=self.customer_service.create_profile_for_user,
-    audit_event_repository=self.audit_event_repository,
-    customer_profile_deleter=self.customer_repository.delete
-)
+            user_repository=self.user_repository,
+            token_repository=self.token_repository,
+            customer_profile_creator=self.customer_service.create_profile_for_user,
+            audit_event_repository=self.audit_event_repository,
+            customer_profile_deleter=self.customer_repository.delete
+        )
 
         self.authorization_service = AuthorizationService()
 
-        self.category_repository = InMemoryCategoryRepository()
+        self.category_repository = SqliteCategoryRepository()
 
         self.category_service = CategoryService(
             self.category_repository,
@@ -120,14 +114,14 @@ class AppContainer:
         self.seed_admin_user()
         self.seed_categories()
 
-        self.complaint_repository = InMemoryComplaintRepository()
-        self.comment_repository = InMemoryCommentRepository(self.state_lock)
+        self.complaint_repository = SqliteComplaintRepository()
+        self.comment_repository = SqliteCommentRepository()
 
-        self.agent_repository = InMemoryAgentRepository()
-        self.history_repository = InMemoryComplaintHistoryRepository()
-        self.escalation_repository = InMemoryEscalationRepository(self.state_lock)
-        self.resolution_repository = InMemoryResolutionRepository()
-        self.feedback_repository = InMemoryFeedbackRepository()
+        self.agent_repository = SqliteAgentRepository()
+        self.history_repository = SqliteHistoryRepository()
+        self.escalation_repository = SqliteEscalationRepository()
+        self.resolution_repository = SqliteResolutionRepository()
+        self.feedback_repository = SqliteFeedbackRepository()
 
         self.priority_service = PriorityService(
             self.complaint_repository,
@@ -157,8 +151,6 @@ class AppContainer:
             self.event_publisher,
             self.state_lock
         )
-
-
 
         self.complaint_query_service = ComplaintQueryService(
             self.complaint_repository,
@@ -218,18 +210,20 @@ class AppContainer:
             self.audit_event_repository,
             self.state_lock
         )
+
         self.report_service = ReportService(
             self.complaint_repository,
             self.feedback_repository,
             self.agent_repository,
             self.category_repository,
             self.state_lock
-        )    
+        )
+
         self._wire_audit_and_notifications()
 
     def _wire_audit_and_notifications(self):
-        self.audit_log_repository = InMemoryAuditLogRepository()
-        self.notification_repository = InMemoryNotificationRepository()
+        self.audit_log_repository = SqliteAuditLogRepository()
+        self.notification_repository = SqliteNotificationRepository()
 
         self.audit_log_service = AuditLogService(self.audit_log_repository)
         self.notification_service = NotificationService(
@@ -286,7 +280,6 @@ class AppContainer:
                 )
 
     def seed_admin_user(self):
-
         existing_admin = self.user_repository.find_by_email(
             self.ADMIN_EMAIL
         )
