@@ -1,183 +1,133 @@
-# Complaint Management System — Final Integrated Project
+# Complaint Management System
 
-A complete, standalone **Native Python Complaint Management System**:
-the latest backend plus a full desktop GUI built on top of it.
+A desktop complaint management application: a native Python REST backend and a CustomTkinter GUI that talks to it over HTTP.
 
-## Backend provenance (exact source)
+## Features
 
-- **Repository:** <https://github.com/Hamza-Galal/native-python-complaint-management-system>
-- **Branch:** `feature/backend-final-version`
-- **Commit:** `174e4647c1c43b5b54c551c219a7ff14b6c5022c` (`174e464`)
-- The `src/` tree in this folder is a **verbatim copy** of that commit
-  (verified file-by-file). No backend code was modified for this
-  integration; the GUI adapts to the backend, never the other way round.
+| Role | What they can do |
+|---|---|
+| **Customer** | Register and log in, submit complaints, follow status and history, comment, send feedback on resolved or closed complaints |
+| **Agent** | View assigned complaints, update status and priority, add public comments and internal notes, resolve complaints |
+| **Admin** | View reports, manage customers and agents, assign complaints, change priority, track overdue complaints, close and reopen |
+
+SLA deadlines from creation: **URGENT** 4h, **HIGH** 24h, **MEDIUM** 48h, **LOW** 72h.
+All permissions and workflow rules are enforced by the backend.
+
+## Requirements
+
+- Python 3.10+
+- Backend: standard library only
+- GUI: `customtkinter`, `requests`, `pillow` (see `gui/requirements.txt`)
+- Linux only: `sudo apt install python3-tk python3-venv curl`
+
+## Quick start
+
+From the project root:
+
+```bash
+python run.py        # Windows
+python3 run.py       # Linux
+```
+
+This creates `.venv`, installs the GUI packages if missing (needs internet the first time), starts the backend and opens the GUI. Closing the window stops the backend if the script started it.
+
+On Linux you can also use `bash run.sh`.
+
+### Default admin (local development only)
+
+- Email: `admin@cms.local`
+- Password: `Admin@12345`
+
+To change the password, set `CMS_ADMIN_PASSWORD` (at least 8 characters) before starting:
+
+```powershell
+# Windows PowerShell
+$env:CMS_ADMIN_PASSWORD = "YourStrongPassword123"
+python run.py
+```
+
+```bash
+# Linux
+CMS_ADMIN_PASSWORD=YourStrongPassword123 python3 run.py
+```
+
+## Manual start
+
+Create the environment once:
+
+```bash
+python -m venv .venv
+.venv\Scripts\python -m pip install -r gui/requirements.txt     # Windows
+.venv/bin/python -m pip install -r gui/requirements.txt         # Linux
+```
+
+Then use two terminals (on Linux, use `.venv/bin/python`):
+
+```bash
+.venv\Scripts\python src/main.py     # terminal 1: backend
+.venv\Scripts\python gui/main.py     # terminal 2: GUI
+```
+
+Health check: <http://localhost:8880/api/health>
 
 ## Project structure
 
 ```
-Complaint-Management-System-Final/
-├── src/                         # Backend (upstream commit 174e464, verbatim)
-│   ├── main.py                  #   entry point — http://localhost:8880
-│   ├── app_container.py         #   dependency wiring
-│   ├── handlers/                #   HTTP handlers per resource
-│   ├── services/                #   business logic (workflow, SLA, ...)
-│   ├── repositories/            #   in-memory repositories
-│   ├── validators/              #   input + status-transition rules
-│   ├── dtos/ mappers/ models/ events/ listeners/ routing/ servers/
-│   └── tests/                   #   backend test suite (17 files)
-├── gui/                         # Desktop GUI (CustomTkinter)
-│   ├── main.py                  #   app entry point
-│   ├── api_client.py  auth.py  config.py
-│   ├── views/                   #   login, register, dashboards, complaints, details, users
-│   ├── components/  theme.py
-│   ├── requirements.txt
-│   └── tests/                   #   GUI test suite (28 tests)
-├── run.sh                       # One-command setup + launcher (Ubuntu/Linux)
-├── Postman Collection/          # Upstream API collection
-└── README.md                    # this file (see gui/README.md for GUI details)
+├── src/                  Backend
+│   ├── main.py           Entry point and route registration
+│   ├── app_container.py  Dependency wiring
+│   ├── routing/ servers/ HTTP layer
+│   ├── handlers/         Request handlers
+│   ├── services/         Business logic
+│   ├── repositories/     In-memory storage
+│   ├── models/ dtos/ mappers/ validators/
+│   ├── events/ listeners/ exceptions/
+│   └── tests/            Backend tests
+├── gui/                  Desktop client
+│   ├── main.py           Entry point
+│   ├── api_client.py     HTTP client
+│   ├── auth.py           Session handling
+│   ├── config.py         Backend URL and timeout
+│   ├── views/ components/ assets/
+│   └── tests/            GUI tests
+├── Postman Collection/   API collection
+├── run.py                Cross-platform launcher
+└── run.sh                Linux launcher
 ```
 
-## Prerequisites
+## Main API endpoints
 
-Backend: **Python 3.10+ standard library only** — nothing to install.
-GUI: CustomTkinter stack (installed into `.venv` automatically).
-
-**Ubuntu/Debian (once):**
-
-```bash
-sudo apt update
-sudo apt install python3 python3-tk python3-venv curl
-```
-
-**Windows:** install Python from <https://python.org> and tick
-**"Add python.exe to PATH"**. (Tkinter ships with the Windows installer;
-the GUI dependencies are installed by `run.bat`-equivalent steps below.)
-
-## Quick start — ONE command (Linux)
-
-```bash
-cd Complaint-Management-System-Final
-bash run.sh
-```
-
-`run.sh` checks prerequisites (and prints the apt fix instead of running
-`sudo`), creates/reuses `.venv`, installs `gui/requirements.txt` inside
-it, starts the backend with `.venv/bin/python` (waiting for a real
-HTTP 200 on `/api/health`), then launches the GUI. A backend you started
-yourself is reused and never stopped by the script.
-
-## Manual start (Linux & Windows)
-
-Backend (either OS, from the project root):
-
-```bash
-# Linux
-python3 src/main.py
-```
-```bat
-:: Windows CMD / PowerShell
-python src\main.py
-```
-
-GUI (either OS, from the project root, after one-time dependency install):
-
-```bash
-# Linux
-python3 -m venv .venv
-.venv/bin/python -m pip install -r gui/requirements.txt
-.venv/bin/python gui/main.py
-```
-```bat
-:: Windows CMD / PowerShell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r gui/requirements.txt
-.venv\Scripts\python gui\main.py
-```
-
-Verify the backend: open <http://localhost:8880/api/health> →
-`{"status": "UP", ...}` (or `curl http://localhost:8880/api/health`).
-
-## Configuration
-
-| Setting | Where | Default |
-|---|---|---|
-| Backend host/port | `src/main.py` (`host="localhost", port=8880`) | `http://localhost:8880` |
-| GUI backend URL | `gui/config.py` → `BASE_URL` | `http://localhost:8880` |
-| Admin password | env var `CMS_ADMIN_PASSWORD` (≥8 chars) | `Admin@12345` (dev only) |
-
-Set a custom admin password before starting the backend:
-
-```bash
-# Linux
-CMS_ADMIN_PASSWORD=YourStrongPassword123 python3 src/main.py
-```
-```bat
-:: Windows CMD
-set CMS_ADMIN_PASSWORD=YourStrongPassword123
-python src\main.py
-```
-```powershell
-# Windows PowerShell
-$env:CMS_ADMIN_PASSWORD = "YourStrongPassword123"
-python src\main.py
-```
-
-**Default admin:** `admin@cms.local` / `Admin@12345` (local development only).
-
-## Implemented features (GUI ↔ real backend APIs)
-
-**Admin** — dashboard with live summary/by-priority/agent-performance
-reports; customer & agent management (create/list/activate/deactivate
-where the backend supports it); complaint table with search, status
-filter, sorting, pagination; assign/unassign; priority changes; overdue
-complaints view; SLA display; internal notes; resolve/reopen/close;
-feedback visibility via reports; audit logs backend-side.
-
-**Agent** — assigned complaints only; details with status history and
-comment timeline; status updates (with mandatory reason where the
-backend requires it); WAITING_FOR_CUSTOMER handling; public comments
-and internal notes (both backend-authorized for the assigned agent);
-SLA/deadline/overdue indicators; resolve assigned complaints.
-
-**Customer** — register/login; submit complaints (title, description,
-category); own complaints only with search/filter/sort/pagination;
-complaint details with status + (status-change) history; public
-comments and replies (replying while WAITING_FOR_CUSTOMER resumes work,
-per backend rule); feedback (rating + comment) on RESOLVED/CLOSED
-complaints.
-
-All permissions, transitions, SLA deadlines (LOW 72h / MEDIUM 48h /
-HIGH 24h / URGENT 4h from creation), required reasons, and comment
-rules are enforced **by the backend**; the GUI surfaces its errors
-verbatim and never fabricates success.
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /api/auth/register`, `login`, `logout`; `GET /api/auth/me` |
+| Complaints | `GET, POST /api/complaints`; `GET /api/complaints/{id}`; `GET /api/complaints/overdue` |
+| Workflow | `PATCH /api/complaints/{id}/status`, `priority`, `assign`, `unassign`; `POST .../resolve`, `close`, `reopen` |
+| Details | `/api/complaints/{id}/comments`, `history`, `sla`, `feedback` |
+| Management | `/api/customers`, `/api/agents`, `/api/categories` |
+| Monitoring | `/api/reports/*`, `/api/audit-logs`, `/api/notifications`, `/api/health` |
 
 ## Tests
 
-Backend must be running for the integration tests.
+Start the backend first.
 
 ```bash
-# Backend suite — 17 files (run from project root):
+# Backend tests (Linux)
 for f in src/tests/test_*.py src/tests/integration/test_*.py; do
   PYTHONPATH=src python3 "$f"
 done
 
-# GUI suite — 28 tests (once per environment: install pytest in .venv):
+# GUI tests
 .venv/bin/python -m pip install pytest
-xvfb-run -a .venv/bin/python -m pytest gui/tests -q   # headless
-.venv/bin/python -m pytest gui/tests -q               # on a desktop
+.venv/bin/python -m pytest gui/tests -q
 ```
+
+## Configuration
+
+The backend runs on `localhost:8880` (set in `src/main.py`). If you change it, update `gui/config.py`, `run.py` and `run.sh` too.
 
 ## Known limitations
 
-- **In-memory backend:** users, tokens and complaints reset when the
-  backend restarts (upstream design, unchanged).
-- **Fixed port 8880** in `src/main.py` (upstream), matched by
-  `gui/config.py`.
-- **Escalations are backend-internal** (auto-escalation on SLA breach /
-  late first response); there is no escalations HTTP endpoint — the GUI
-  surfaces SLA deadline/overdue/responded state from `/sla`.
-- **Dark theme only** (mandated palette); light theme is not included.
-- **English-only interface (LTR)** — Arabic/i18n support has been
-  removed (see `gui/README.md` §14). The window opens maximized
-  (F11 toggles fullscreen; Escape exits) with a 900x620 minimum size.
-- `run.sh` targets Ubuntu/Linux; on Windows use the manual commands above.
+- Data is stored in memory and is lost when the backend restarts.
+- No delete endpoints.
+- The interface is English only, with a dark theme.
+
