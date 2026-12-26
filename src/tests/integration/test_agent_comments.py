@@ -159,6 +159,16 @@ def test_final_complaint_comments(admin_token, customer_token):
         "UNDER_REVIEW"
     )
 
+    # Business rule: an agent must be assigned before work can start
+    # (the API answers 409 "Assign an agent before starting work").
+    assign_status, _ = request(
+        "PATCH",
+        f"/api/complaints/{closed_id}/assign",
+        {"agentId": agent1_id},
+        admin_token
+    )
+    check(assign_status == 200, "Assign Agent Before IN_PROGRESS")
+
     update_status(
         admin_token,
         closed_id,
