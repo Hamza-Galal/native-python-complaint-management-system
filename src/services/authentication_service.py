@@ -222,8 +222,11 @@ class AuthenticationService:
         if user is None or not user.is_active or not valid:
             self.publish_audit_event(
                 event_type="USER_LOGIN_FAILED",
-                user_id=user.id if user is not None else "unknown",
-                details={"email": email}
+                user_id="unknown",
+                details={
+                    "email": email,
+                    "targetUserId": user.id if user is not None else None
+                }
             )
             raise InvalidCredentialsException()
 

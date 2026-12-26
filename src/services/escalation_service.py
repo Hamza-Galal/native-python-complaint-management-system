@@ -21,13 +21,12 @@ class EscalationService:
         now = now or SlaCalculator.utc_now()
 
         with self._lock:
-            existing = self.escalation_repository.find_by_complaint_id_and_event_type(
-                complaint.id,
-                self.SLA_BREACH
-            )
-
-            if existing is not None:
-                return existing
+            for existing in self.escalation_repository.find_by_complaint_id(
+                complaint.id
+            ):
+                if (existing.event_type == self.SLA_BREACH
+                        and existing.deadline == deadline):
+                    return existing
 
             escalation = Escalation(
                 id=str(uuid.uuid4()),

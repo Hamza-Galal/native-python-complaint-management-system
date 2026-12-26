@@ -34,7 +34,7 @@ class ComplaintSearchValidator:
         status = cls._validate_single_value(status, "status")
 
         try:
-            return ComplaintStatus[status]
+            return ComplaintStatus[status.strip().upper()]
         except KeyError:
             raise InvalidSearchParameterException(
                 "Invalid status. Use a valid uppercase complaint status."

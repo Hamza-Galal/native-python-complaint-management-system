@@ -15,3 +15,4 @@ class Feedback:
     rating: int
     comment: Optional[str] = None
     created_at: datetime = field(default_factory=_now)
+    agent_id: str | None = None

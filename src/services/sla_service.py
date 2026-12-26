@@ -26,7 +26,17 @@ class SlaService:
         self.authorization_service = authorization_service
         self.escalation_service = escalation_service
         self._lock = lock or threading.RLock()
-
+        
+    def record_late_response(self, event):
+        with self._lock:
+            complaint = self.complaint_repository.find_by_id(event.complaint_id)
+            if complaint is None or complaint.first_response_at != event.created_at:
+                return
+            deadline = SlaCalculator.calculate_deadline(
+                complaint.created_at, complaint.priority
+            )
+            if complaint.first_response_at > deadline:
+                self.escalation_service.escalate_if_needed(complaint, deadline)
     def get_sla(self, actor, complaint_id):
 
         with self._lock:

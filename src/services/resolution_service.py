@@ -220,8 +220,10 @@ class ResolutionService:
             complaint.status = S.RESOLVED
             complaint.resolved_at = now
             complaint.updated_at = now
-
-            # Do not set first_response_at here.
+            
+            if complaint.first_response_at is None:
+                complaint.first_response_at = now
+          
             # Resolving a complaint is not necessarily its first response.
 
             resolution = Resolution(

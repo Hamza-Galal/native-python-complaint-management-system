@@ -152,12 +152,10 @@ class ReportService:
             for c in resolved
         ]
 
-        feedbacks = (
-            self.feedback_repository.find_by_complaint_id(c.id)
-            for c in resolved
-        )
-        ratings = [f.rating for f in feedbacks if f is not None]
-
+        ratings = [
+            f.rating
+            for f in self.feedback_repository.find_by_agent_id(agent.id)
+        ]
         return AgentPerformanceResponse(
             agent_id=agent.id,
             name=agent.name,
