@@ -11,7 +11,7 @@ from models.complaint_history import ComplaintHistory
 
 from events.complaint_assigned_event import ComplaintAssignedEvent
 from events.complaint_unassigned_event import ComplaintUnassignedEvent
-
+from events.complaint_status_changed_event import ComplaintStatusChangedEvent
 from exceptions.forbidden_exception import ForbiddenException
 from exceptions.complaint_not_found_exception import ComplaintNotFoundException
 from exceptions.agent_not_found_exception import AgentNotFoundException
@@ -163,7 +163,10 @@ class AssignmentService:
 
             # An in-progress complaint returns to UNDER_REVIEW
             # when its agent is removed.
-            if complaint.status == ComplaintStatus.IN_PROGRESS:
+            
+            if complaint.status in (ComplaintStatus.IN_PROGRESS,
+                 ComplaintStatus.WAITING_FOR_CUSTOMER
+            ):
                 StatusTransitionValidator.validate_transition(
                     complaint.status,
                     ComplaintStatus.UNDER_REVIEW,
@@ -173,9 +176,9 @@ class AssignmentService:
             try:
                 complaint.assigned_agent_id = None
 
-                if complaint.status == ComplaintStatus.IN_PROGRESS:
-                    complaint.status = ComplaintStatus.UNDER_REVIEW
-
+                if complaint.status in (ComplaintStatus.IN_PROGRESS,ComplaintStatus.WAITING_FOR_CUSTOMER
+                ): 
+                 complaint.status = ComplaintStatus.UNDER_REVIEW
                 complaint.updated_at = now
 
                 if self.complaint_repository.update(complaint) is None:
@@ -221,5 +224,14 @@ class AssignmentService:
                 actor_user_id=actor.user_id,
                 created_at=now,
             ))
-
+            
+            if complaint.status != previous_status:
+                self.event_publisher.publish(ComplaintStatusChangedEvent(
+                    complaint_id=complaint.id,
+                    previous_status=previous_status.value,
+                    new_status=complaint.status.value,
+                    actor_user_id=actor.user_id,
+                    reason=None,
+                    created_at=now,
+                ))
             return complaint

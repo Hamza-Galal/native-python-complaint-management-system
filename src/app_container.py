@@ -250,6 +250,12 @@ class AppContainer:
         )
 
         subscribe = self.event_publisher.subscribe
+        for event_class in (
+            NewCommentEvent,
+            ComplaintResolvedEvent,
+            ComplaintStatusChangedEvent
+        ):
+            subscribe(event_class, self.sla_service.record_late_response)
 
         subscribe(AuditEvent, audit_listener.on_audit_event)
         subscribe(ComplaintSubmittedEvent, audit_listener.on_submitted)

@@ -25,5 +25,10 @@ class InMemoryFeedbackRepository(FeedbackRepository):
                      if f.complaint_id == complaint_id]
             return max(found, key=lambda f: f.created_at, default=None)
 
+    def find_by_agent_id(self, agent_id: str) -> list[Feedback]:
+        with self._lock:
+            return [f for f in self.feedbacks.values()
+                    if f.agent_id == agent_id]
+
     def exists_by_complaint_id(self, complaint_id: str) -> bool:
         return self.find_by_complaint_id(complaint_id) is not None

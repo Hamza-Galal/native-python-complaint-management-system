@@ -74,6 +74,10 @@ class ComplaintWorkflowService:
 
         complaint.status = target
         complaint.updated_at = now
+        
+        if (target == ComplaintStatus.WAITING_FOR_CUSTOMER
+                and complaint.first_response_at is None):
+            complaint.first_response_at = now        
         try:
             if self.complaint_repository.update(complaint) is None:
                 raise StatusUpdateException("The complaint no longer exists")

@@ -63,6 +63,7 @@ class StatusTransitionValidator:
         S.UNDER_REVIEW,
         S.IN_PROGRESS,
         S.WAITING_FOR_CUSTOMER,
+        S.UNDER_REVIEW,
         S.REJECTED,
     })
 

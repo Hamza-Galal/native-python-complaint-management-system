@@ -31,8 +31,10 @@ class NotificationListener:
         if complaint.assigned_agent_id is None:
             return None
         agent = self.agent_repository.find_by_id(complaint.assigned_agent_id)
-        return agent.user_id if agent else None
-
+        if agent is None or not agent.is_active:
+            return None
+        return agent.user_id
+    
     def _admin_user_ids(self):
         return [
             user.id for user in self.user_repository.find_all()
@@ -105,6 +107,13 @@ class NotificationListener:
             f"Complaint {complaint.id} has been reopened.",
             complaint.id
         )
+        customer_user_id = self._customer_user_id(complaint)
+        if customer_user_id != event.actor_user_id:
+            self._notify(
+                [customer_user_id], NotificationType.COMPLAINT_REOPENED,
+                "Your complaint has been reopened.",
+                complaint.id
+            )        
 
     def on_new_comment(self, event):
         if event.is_internal:

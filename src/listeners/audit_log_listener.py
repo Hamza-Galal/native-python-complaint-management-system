@@ -44,7 +44,6 @@ class AuditLogListener:
             details, event.created_at
         )
 
-    # ---- complaint events
 
     def on_submitted(self, event):
         customer = self.customer_repository.find_by_id(event.customer_id)
@@ -106,7 +105,6 @@ class AuditLogListener:
              "deadline": event.deadline.isoformat()}
         )
 
-    # ---- AuditEvent (register, login, customer/agent/category, feedback)
 
     def on_audit_event(self, event):
         action = event.event_type
@@ -121,8 +119,8 @@ class AuditLogListener:
             entity_type, id_key = self.AUDIT_EVENT_ENTITIES[prefix]
             entity_id = details.get(id_key)
         else:
-            entity_type, entity_id = "USER", user_id
-
+            entity_type = "USER"
+            entity_id = details.get("targetUserId", user_id)
         self._record(
             user_id, action, entity_type, entity_id, details,
             event.created_at

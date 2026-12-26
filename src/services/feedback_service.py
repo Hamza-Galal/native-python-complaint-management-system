@@ -40,7 +40,6 @@ class FeedbackService:
             details=details,
         ))
 
-    # ------------------------------------------ POST /complaints/{id}/feedback
     def submit_feedback(self, actor, complaint_id, request):
         # Only customers give feedback (ADMIN / AGENT -> 403).
         if actor.role != UserRole.CUSTOMER:
@@ -77,6 +76,7 @@ class FeedbackService:
                 id=str(uuid.uuid4()),
                 complaint_id=complaint.id,
                 customer_id=actor.customer_id,
+                agent_id=complaint.assigned_agent_id,
                 rating=rating,
                 comment=comment,
                 created_at=datetime.now(timezone.utc),
